@@ -84,9 +84,14 @@ ordinal 和证据哈希必须对应待处理尝试，不能照抄示例批准其
 绑定原答哈希、结果和回答文件哈希，以及已有的评分证据哈希；只有明确审核后才可替代。
 action=hold仅隔离该项，不能授权重跑或把文本计为有效成绩。
 
-评分失败仅在已有终态输出上最多重评两次，不重新执行 Agent；成功修复和身份保存在
-timeout-scoring-repair.json，原始执行异常与计时保留。
-再次超时、能力失败、第三次工程尝试仍失败或评分修复耗尽均计协议零分，
+`VgbVerifierError` 和其他评分异常先进入待审，不自动启动评分修复。
+人工审核须在 Trial 旁提供 `scoring-review.json`（recovery-approval.v2）：
+`action=score_repair`、`category=engineering`、`execution_validity=valid`，绑定 Trial/task、
+原生结果/条件 SHA、`answer_sha256`、`budget_used`、`budget_limit=2` 及授权/原因/批准ID。
+字段生成见恢复手册的 `trial_binding()`；答案哈希采用 recovery/ledger.py 的 `digest(answer.text)`。
+已批准的评分修复最多执行两次，不重新执行 Agent；评分首次调用和修复次数统一写入
+Trial 旁的 `attempt-ledger.json`，同时保留兼容的 timeout-scoring-repair.json，原始执行异常与计时保留。
+正常 AgentTimeoutError、能力失败、第三次工程尝试仍失败或评分修复耗尽均计协议零分，
 保留具体原因，不能表述为官方 verifier 成功评分。
 
 2026-11-05清理：新建加时计划不再通过旧Advanced 020 Azulene的任务名及固定异常文本

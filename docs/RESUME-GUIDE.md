@@ -24,6 +24,10 @@ RUN 也可传 run-artifacts/formal/<run-id> 或该运行中的 jobs/<job> 路径
 
 可评分表示存在可信的最终答案证据，不预测正确性或分数。OpenClaw 暂停文本、子任务答案及工具文本
 不作父会话最终输出。已有有效评分 artifact 会复用；评分失败保留答案，不自动改为 Agent 重跑。
+评分首次调用及后续修复统一写入 Trial 旁的 `attempt-ledger.json`；评分修复最多追加两次，
+耗尽后写入 `protocol_zero` 并计 0 分，原生异常和 reward 不被改写。该规则与正式轮和 timeout-rerun 共用。
+没有评分调用证据的中断终答可首次评分；首次失败后必须提供 `scoring-review.json` 人工批准，
+不会因重复 resume 自动追加调用。历史 resume 未记录完整次数时保持待审，不猜测已用次数。
 
 Harbor Job.create 会清理缺少 result.json 的目录，因此 resume 先盘点和评分，再清理确认无答案的
 中断现场，最后交给 Harbor 运行。重跑的新 Trial 名称与 UUID 由 Harbor 生成；已有原生 Job 身份保留。
@@ -46,7 +50,8 @@ Harbor Job.create 会清理缺少 result.json 的目录，因此 resume 先盘�
 - 原目录的 per-record、results.json、runtime-manifest.json、兼容 manifest 和原生 Job 统计同步。
 - 已正确完成的记录不重写；缺失投影可由原生结果补建并记录来源。
 - resume-state.json 与 events/resume.jsonl 记录处理进度；再次调用先对账，不把中断投影算作新正式结果。
-- Trial 的 resume-checkpoint.json 保留硬中断身份；仅评分事实写入 resume-scoring.json。
+- Trial 的 resume-checkpoint.json 保留硬中断身份；评分事实写入 `attempt-ledger.json`，
+  同时保留兼容的 resume-scoring.json。
 - 不伪造 Agent 结束时间；证据不足时显示时长缺失，不把停机等待算为执行时间。
 
 返回 complete 表示没有续跑待办，不代表全部任务成功。已结束工程失败仍可使运行保持 partial。

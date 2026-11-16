@@ -388,15 +388,25 @@ provider 调用、真实模型、私有评分数据和正式实验派发不属�
 - 旧结果、原始异常、尝试证据和评分来源保持可复核。
 - 所有声明的测试范围有实际执行证据；未执行的 Docker/provider/评分进程并发门禁不标记为已验收。
 
-## 11. 待审核决定
+## 11. 实施时收敛的接口选择（2026-11-16）
 
-以下事项在进入 P1 实施前需要沿用本计划作为依据：
+用户已审核计划，要求隔离开发并在批准后才合并。独立分支为
+`codex/failure-classification-recovery-rules`。当前实现选择如下：
 
-- `pending review` 的用户界面文本是否统一显示为空格形式，而 JSON/代码保持 `pending_review`。
-- 统一账本最终采用单文件 `attempt-ledger.json`，还是在内部拆分执行尝试与评分修复文件；
-  对外 schema 仍应保持同一 slot 和预算语义。
-- 正式实验身份的判定字段（建议使用冻结 protocol/run category，而不是目录名）。
-- 历史清单缺少批准来源时是否全部进入人工复核，还是允许从外部授权文件导入人工来源。
+- UI 文本可显示“pending review”，唯一序列化值为 `pending_review`；没有 `SCORING` 枚举别名。
+- `metadata.approvals` 是 `recovery-approval.v2` 数组，旧布尔批准仅用于读取历史。
+- 原生证据字段收敛为 `trial_id/task_name/result_sha256/conditions_sha256`；审批再绑定
+  `run_id/slot_id/original_trial_id/result_path/next_ordinal/budget_used/budget_limit`。
+- 评分批准单独提供 `scoring-review.json`，要求 `action=score_repair`、`category=engineering`、
+  `execution_validity=valid`、答案哈希和明确授权。两次已批准修复失败后关闭为协议零分。
+- 宿主机共享目录 `~/.local/state/harbor-agent-infra/` 保存权威消费记录，Trial 旁
+  `attempt-ledger.json` 保存证据副本。`HAI_CONTROL_STATE_DIR` 仅用于显式环境隔离，
+  不允许通过切换目录刷新预算。
+- `initial_scoring` 与两次 `scoring` 修复分别登记；新 verifier 保存 `scoring-invocation.json`。
+- 正式身份由 run category 及冻结 `formal-protocol.v1` 判定；移动产物目录不自动降为临时测试。
+- 新增 `hai score-repair` 和 `hai recovery-migrate`；两者的接口见现行 CLI 参考。
+- 旧缺少批准来源的清单可只读检查，但重新执行必须提供当前证据/预算绑定的人工记录；
+  原始授权可作为依据，不能凭旧 `approved=true` 自动升级。
 
-除上述实现层选择外，本计划中的规则边界已按本次对话确认，尤其是：底层评分进程未结束
-门禁暂不纳入；正式实验自动批准禁用、临时测试保留。
+底层评分进程未结束门禁继续明确排除。验证与尚未合并的范围见
+[离线验收记录](../acceptance/2026-11-16-acceptance-failure-recovery-rules.md)。

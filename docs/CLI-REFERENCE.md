@@ -59,7 +59,8 @@ RUN 接受原始运行名称、run 目录或 Job 目录；名称默认从项目 
 
 - audit 的 RUN_NAME 是目录名而非 --run-dir 参数；建议显式传 --artifacts-dir run-artifacts/formal。
   默认输出到该 run 的 recovery-manifest.json；重复 audit 可能覆盖清单，保全批准记录后使用新 --output。
-  --auto-approve-substitutable 可批准置信度至少 0.8 且可替代的项，但不替代正式实验的人工证据审查。
+  --auto-approve-substitutable 仅用于临时 run、合成 fixture 和 provider-free 回归；正式实验会拒绝该选项。
+  自动批准记录 approval_source=auto_test，正式恢复必须使用绑定当前证据和预算的 recovery-approval.v2 人工记录。
 - recover 的 --config 执行时必需。dry-run 不传配置仅列获批项，传入后才能验证冻结 Job、任务和并发。
   无获批项返回 1。正式恢复显式指定新的输出目录；已有批次目录不能作为续跑入口。
 - metadata.batch_concurrency 可将该恢复批次并发降到原冻结上限以内的正整数，不能更改每 Trial 资源。
@@ -68,6 +69,17 @@ RUN 接受原始运行名称、run 目录或 Job 目录；名称默认从项目 
   当前支持声明式Codex provider转换和严格绑定新锁/快照/任务输入的OpenClaw预装镜像转换；
   后者只允许镜像身份变化，其他冻结执行条件必须一致。
 - 三者不形成自动补跑循环。清单结构、选择顺序和合并产物见 [恢复手册](RECOVERY-SYSTEM-GUIDE.md)。
+
+## score-repair 与 recovery-migrate
+
+`hai score-repair TRIAL_RESULT [--harness HARNESS] [--review FILE] [--runtime PYTHON] [--dry-run]`
+只处理终态 Trial 的可信终答，不运行 Agent。默认读 Trial 旁 `scoring-review.json`，
+审核绑定当前原生结果、答案和最多两次评分修复预算；成功保留实际分数，耗尽生成协议零分。
+先用 `--dry-run`，该模式不加载 VGB、不写文件。执行后使用原有 merge 或受支持的 resume
+投影流程同步选定视图；score-repair 本身不自动覆盖已发布结果。
+
+`hai recovery-migrate MANIFEST [--output NEW_FILE]` 只读迁移预览，旧批准不自动变为新授权。
+写文件时要求新路径；不会覆盖输入或启动恢复。
 
 ## summary 与 analyze
 

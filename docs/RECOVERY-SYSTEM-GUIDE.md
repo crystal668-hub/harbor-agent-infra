@@ -2,7 +2,7 @@
 
 本手册处理已结束运行的失败，流程为 audit → 人工审查 → recover → merge → summary。
 原始运行意外中断使用 [resume](RESUME-GUIDE.md)；明确修订协议的加时执行使用
-[timeout-rerun](TIMEOUT-RERUN-GUIDE.md)。它们不共享审批入口，也不能互相代替。
+[timeout-rerun](TIMEOUT-RERUN-GUIDE.md)。各入口的执行对象不同；失败判定及评分修复共用内核和账本。
 
 ## 前提与输入
 
@@ -36,17 +36,70 @@
 | --- | --- |
 | run_name、run_category、metadata | 来源运行、类别、定位及批次/条件变更信息 |
 | slots[].job_name / task_id / original_trial_id / original_run | 失败 slot 与原始 Trial 身份 |
-| slots[].failure_classification | category、reason、is_substitutable、evidence、confidence |
+| slots[].failure_classification | category（engineering/capability/pending_review）、phase、reason、evidence、confidence、review_required |
 | slots[].substitution_count / max_substitutions | 已用与允许的工程替代次数 |
-| slots[].approved、approved_slot_ids | 逐项批准标记和批准 ID 集合；两者保持一致 |
+| metadata.approvals | 每项 recovery-approval.v2，绑定当前 Trial、源证据、动作和预算 |
+| slots[].approved、approved_slot_ids | 旧清单只读兼容字段；不再单独授予执行资格 |
 
-slot_id 为 job_name::task_id。category 使用小写 engineering、capability、scoring。
-RecoveryManifest.approve_slot() 可同步两个批准字段；正式审批还需保留可核对的理由和授权记录。
-只有已批准、可替代且未耗尽预算的工程项可执行，当前工程替代上限为两次。
+slot_id 为 job_name::task_id。category 使用小写 engineering、capability、pending_review。
+RecoveryManifest.approve_slot() 只同步旧展示字段，不制造人工授权。新派发必须提交 metadata.approvals。
+只有已绑定当前 Trial/证据哈希、可替代且未耗尽预算的 engineering 项可执行，
+`max_substitutions` 必须为 2；清单加载、dry-run 和 Job 创建前均会校验。
 每次实际失败替代也消耗预算；派生快照重新审计后不能清零次数或自动继承上一批批准。
 
---auto-approve-substitutable 仅批准置信度至少 0.8 的可替代项，不能替代正式运行的人工审查。
-当前实现没有通用的 CLI 仅重评子命令；评分修复必须使用对应受支持流程并保全授权与证据。
+正式实验拒绝 `--auto-approve-substitutable`。临时 run、合成 fixture 和 provider-free 回归可使用，
+并写入 `approval_source=auto_test`；正式恢复逐项批准必须写入 `approval_source=human`。
+仅评分修复使用 `hai score-repair TRIAL_RESULT --review REVIEW --runtime VGB_PYTHON`；先加 `--dry-run` 核对证据和剩余额度。
+
+分类器只有 `engineering`、`capability`、`pending_review` 三类。未知错误、OOM、原因不明的
+137/143 及 verifier/评分异常默认是 `pending_review`；只有人工审核后才能决定工程替代或评分修复。
+正常 `AgentTimeoutError` 是 capability 观测，按协议计 0 分并可结案，不进入普通工程恢复待办。
+同一 slot 的工程替代和评分修复均由统一 `attempt-ledger.v1` 记录；各自最多追加两次，耗尽后
+写入 `protocol_zero`，保留原异常和尝试链，不冒充官方 VGB 评分。
+当前账本不提供“底层评分进程尚未结束时禁止下一次评分”的运行时门禁；该并发约束不属于本次改动。
+
+### 审批和迁移接口（2026-11-16）
+
+`metadata.approvals` 是逐 slot 的批准数组。每条使用以下字段：
+
+```json
+{
+  "schema_version": "recovery-approval.v2",
+  "approval_id": "<unique authorization ID>",
+  "approval_source": "human",
+  "authorization": "<explicit user authorization>",
+  "reason": "<diagnosis>",
+  "category": "engineering",
+  "phase": "agent_execution",
+  "action": "agent_replacement",
+  "run_id": "<original run>",
+  "slot_id": "<original Job>::<task>",
+  "original_trial_id": "<original Trial UUID>",
+  "trial_id": "<current failed Trial UUID>",
+  "task_name": "<task>",
+  "result_path": "<current native result.json>",
+  "result_sha256": "<result file SHA-256>",
+  "conditions_sha256": "<canonical config digest>",
+  "budget_used": 0,
+  "budget_limit": 2,
+  "next_ordinal": 1
+}
+```
+
+`trial_binding()`（recovery/review.py）计算 Trial、结果和条件绑定；它只生成身份，
+不授予批准。已有替代历史而共享账本尚未登记时，`history` 必须逐项提供原生失败结果的
+`path` 和 `sha256`；运行不会仅凭 `substitution_count` 导入消耗。
+无效服务代答的替换还需已有 `invalid_answer` 完整证据审核，不能直接替换有效低分结果。
+
+`hai recovery-migrate OLD_MANIFEST` 输出只读预览；`--output NEW_FILE` 只允许新文件。
+旧 `scoring` 和低置信度未知能力兜底变为 `pending_review`，旧批准不自动升级为新执行资格；
+原文件保留。历史人工授权可作为审批依据，须重新绑定当前证据和预算。
+
+控制状态默认位于 `~/.local/state/harbor-agent-infra/`，所有工作树和产物目录共用。
+`HAI_CONTROL_STATE_DIR` 用于隔离测试/执行环境，生产运行须持续使用同一控制目录；
+不得切换该目录以刷新预算。Trial 旁的 `attempt-ledger.json` 是评分证据副本，
+删除副本或复制旧目录不会重置同一 Trial 的宿主机消费记录。
+文件锁仅保护账本事务，不锁定底层评分进程的整个生命周期；该运行时门禁不在本次范围内。
 
 ## 3. 预览与执行
 
@@ -61,7 +114,8 @@ metadata.batch_concurrency 可显式降低该批次并发；不改变每 Trial �
 
 执行写 recovery-state.json、逐 Job 元数据及 recovery-result.json。目录必须全新；
 崩溃或取消的旧批次需先从落盘证据对账，再审查下一批，不重复使用目录或已消费批准。
-不同进程没有全局调度锁，同一原始 run 同时只派发一批获批恢复。
+每个批准 slot 在宿主机共享控制目录登记当前替代序号；复制批准到其他目录或工作树、
+并发派发同一序号会被拒绝。无法确认是否已启动时保留预约，等待人工对账。
 
 模型、镜像、任务、资源和提示等条件变化不能靠修改 YAML 隐式进入旧 Job。
 受支持的转换需在 metadata.condition_change 声明明确授权和完整身份；
@@ -87,7 +141,8 @@ materialized_snapshot，任务原始/目标目录checksum可复核，且除task.
 
 合并必须能核对每个获批 slot 的最终 outcome、原生 Trial、任务/配置身份及 VGB artifact/reward 一致性。
 选择较早的有效代表，不按最高分选择；待审证据会阻止跳到后来的成功尝试。
-预算耗尽且无有效代表时保留最后失败尝试，未评分不冒充零分或成功。
+预算耗尽且无有效代表时按账本生成 `protocol_zero` 代表；协议零分不冒充官方 verifier 成功，
+原始失败和全部尝试仍保留。
 合并不执行 Agent、不自动重评，也不覆盖原始和恢复来源。
 
 | 新快照产物 | 含义 |
