@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from harbor_agent_infra.contracts.failure_types import FailureClassification
+from harbor_agent_infra.contracts.failure_types import FailureCategory, FailureClassification
 from harbor_agent_infra.contracts.run_category import RunCategory
 
 
@@ -47,6 +47,13 @@ class RecoverySlot:
             and self.substitution_count < self.max_substitutions
         )
 
+    def validate_dispatch_budget(self) -> None:
+        """Reject mutable or exhausted budgets before a Job is created."""
+        if type(self.max_substitutions) is not int or self.max_substitutions != 2:
+            raise ValueError("max_substitutions is fixed at 2")
+        if type(self.substitution_count) is not int or not 0 <= self.substitution_count <= 2:
+            raise ValueError("substitution_count must be between 0 and 2")
+
     def to_dict(self) -> dict:
         """Serialize to dictionary."""
         return {
@@ -59,6 +66,8 @@ class RecoverySlot:
                 "is_substitutable": self.failure_classification.is_substitutable,
                 "evidence": self.failure_classification.evidence,
                 "confidence": self.failure_classification.confidence,
+                "phase": self.failure_classification.phase,
+                "review_required": self.failure_classification.review_required,
             },
             "substitution_count": self.substitution_count,
             "max_substitutions": self.max_substitutions,
@@ -75,15 +84,25 @@ class RecoverySlot:
         )
 
         fc_data = data["failure_classification"]
+        category = fc_data.get("category")
+        if category == "scoring":
+            category = "pending_review"
+        if category == "capability" and (
+            fc_data.get("confidence", 1) < 0.8
+            or (fc_data.get("evidence") or {}).get("source") == "default"
+        ):
+            category = "pending_review"
         fc = FailureClassification(
-            category=FailureCategory(fc_data["category"]),
+            category=FailureCategory(category),
             reason=fc_data["reason"],
-            is_substitutable=fc_data["is_substitutable"],
+            is_substitutable=(category == "engineering" and fc_data["is_substitutable"]),
             evidence=fc_data["evidence"],
             confidence=fc_data["confidence"],
+            phase=fc_data.get("phase", "unknown"),
+            review_required=fc_data.get("review_required"),
         )
 
-        return cls(
+        slot = cls(
             job_name=data["job_name"],
             task_id=data["task_id"],
             original_trial_id=data["original_trial_id"],
@@ -93,6 +112,9 @@ class RecoverySlot:
             original_run=data.get("original_run", ""),
             approved=data.get("approved", False),
         )
+
+        slot.validate_dispatch_budget()
+        return slot
 
 
 @dataclass
@@ -115,22 +137,61 @@ class RecoveryManifest:
     approved_slot_ids: set[str] = field(default_factory=set)
     metadata: dict = field(default_factory=dict)
 
+    @property
+    def is_formal(self) -> bool:
+        if self.run_category == RunCategory.FORMAL:
+            return True
+        root = Path(self.metadata.get("run_dir") or ".")
+        protocol = root / "protocol.json"
+        if protocol.is_file():
+            import json
+
+            return json.loads(protocol.read_text()).get("schema_version") == "formal-protocol.v1"
+        return False
+
     def approve_slot(self, slot_id: str) -> None:
         """Approve a slot for recovery."""
+        self.metadata.setdefault("approval_schema_version", "recovery-approval.v2")
         self.approved_slot_ids.add(slot_id)
         for slot in self.slots:
             if slot.slot_id == slot_id:
                 slot.approved = True
 
     def approve_all_substitutable(self) -> None:
-        """Auto-approve all substitutable slots."""
+        """Auto-approve temporary fixtures only; never manufacture human approval."""
+        if self.is_formal:
+            raise ValueError("Formal runs require human approval; automatic approval is disabled")
+        self.metadata["approval_source"] = "auto_test"
         for slot in self.slots:
             if slot.can_substitute and slot.failure_classification.confidence >= 0.8:
                 self.approve_slot(slot.slot_id)
 
     def get_approved_slots(self) -> list[RecoverySlot]:
         """Get only approved slots."""
+        approvals = self.metadata.get("approvals")
+        if approvals is not None:
+            ids = {item["slot_id"] for item in approvals}
+            if len(ids) != len(approvals) or not ids <= {s.slot_id for s in self.slots}:
+                raise ValueError("Duplicate slot approvals")
+            return [s for s in self.slots if s.slot_id in ids]
         return [s for s in self.slots if s.approved]
+
+    def validate_for_dispatch(self, *, formal: bool | None = None) -> None:
+        """Validate the single source of truth used by recovery dispatch."""
+        formal = formal if formal is not None else self.is_formal
+        from harbor_agent_infra.recovery.claims import validate_approval
+
+        for slot in self.slots:
+            slot.validate_dispatch_budget()
+        if formal and self.metadata.get("approval_source") == "auto_test":
+            raise ValueError("Formal recovery requires approval_source=human")
+        for slot in self.get_approved_slots():
+            if slot.failure_classification.category != FailureCategory.ENGINEERING:
+                raise ValueError("Only engineering failures may be approved for Agent recovery")
+            if not slot.can_substitute:
+                raise ValueError(f"Approved slot has no remaining budget: {slot.slot_id}")
+            if self.metadata.get("approval_source") != "auto_test" or formal:
+                validate_approval(self, slot)
 
     def to_dict(self) -> dict:
         """Serialize to dictionary."""

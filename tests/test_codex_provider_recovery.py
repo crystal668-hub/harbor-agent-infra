@@ -108,6 +108,9 @@ async def test_changed_provider_metadata_persists_on_approved_mock_run(configure
 
     executor, _, target, slot = configured_recovery
     executor.manifest.approve_slot(slot.slot_id)
+    from recovery_helpers import approve_fixture
+
+    approve_fixture(executor.manifest, executor.output_dir.parent / "source")
     job = AsyncMock()
     job.run.return_value = MagicMock(stats=MagicMock(n_errored_trials=0, n_cancelled_trials=0))
     with patch('harbor_agent_infra.recovery.executor.Job.create', new_callable=AsyncMock) as create:

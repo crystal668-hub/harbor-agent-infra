@@ -12,6 +12,11 @@ from harbor import Job
 
 from harbor_agent_infra.harbor.job_config import JobConfig
 from harbor_agent_infra.preparation.run_config import RunConfig
+from harbor_agent_infra.recovery.claims import (
+    claim_approval,
+    complete_claim,
+    release_unstarted_claim,
+)
 from harbor_agent_infra.recovery.manifest import RecoveryManifest, RecoverySlot
 
 
@@ -41,6 +46,7 @@ class RecoveryExecutor:
         Returns:
             RecoveryResult summarizing execution.
         """
+        self.manifest.validate_for_dispatch()
         approved_slots = self.manifest.get_approved_slots()
 
         if not approved_slots:
@@ -55,10 +61,9 @@ class RecoveryExecutor:
             )
 
         concurrency = await self.concurrency_limit()
-        if self.manifest.metadata.get("condition_change"):
-            # Validate the entire authorized scope before any Trial can start.
-            for slot in approved_slots:
-                await self.prepare_job_config(slot)
+        # Validate the entire scope before creating the output or any Harbor Job.
+        for slot in approved_slots:
+            await self.prepare_job_config(slot)
         # Exclusive directory creation is the batch lock. A crash leaves evidence;
         # never resume a partial batch by silently submitting its slots again.
         self.output_dir.mkdir(parents=True, exist_ok=False)
@@ -172,7 +177,6 @@ class RecoveryExecutor:
             )
 
         job_dir = recovery_job_config.jobs_dir / recovery_job_config.job_name
-        job_dir.mkdir(parents=True, exist_ok=False)
 
         recovery_metadata = {
             "slot_id": slot.slot_id,
@@ -190,24 +194,33 @@ class RecoveryExecutor:
             "recovery_run": self.recovery_run_name,
             "recovery_timestamp": datetime.now().isoformat(),
         }
+        if self.manifest.metadata.get("approvals"):
+            from harbor_agent_infra.recovery.claims import approval_for
+
+            recovery_metadata["approval"] = approval_for(self.manifest, slot)
         if change := self.manifest.metadata.get("condition_change"):
             recovery_metadata["condition_change"] = change
             recovery_metadata["statistical_role"] = "new_condition_observation"
         if "batch_concurrency" in self.manifest.metadata:
             recovery_metadata["batch_concurrency"] = recovery_job_config.n_concurrent_trials
 
-        recovery_metadata_path = job_dir / "recovery-metadata.json"
-        recovery_metadata_path.write_text(json.dumps(recovery_metadata, indent=2) + "\n")
         # A Job.create failure has not started a Trial and consumes no attempt.
         started = False
+        claim_path = None
         try:
+            if self.manifest.is_formal or self.manifest.metadata.get("approvals"):
+                claim_path = claim_approval(self.manifest, slot)
+            job_dir.mkdir(parents=True, exist_ok=False)
+            recovery_metadata_path = job_dir / "recovery-metadata.json"
+            recovery_metadata_path.write_text(json.dumps(recovery_metadata, indent=2) + "\n")
             job = await Job.create(recovery_job_config)
+            started = True
 
             recovery_metadata_path = job_dir / "recovery-metadata.json"
             recovery_metadata_path.write_text(json.dumps(recovery_metadata, indent=2) + "\n")
 
-            started = True
             result = await job.run()
+            complete_claim(claim_path, status="completed")
 
             # Check if execution succeeded
             harbor_json = job_dir / "harbor.json"
@@ -259,7 +272,19 @@ class RecoveryExecutor:
                         recovery_job_dir=str(job_dir),
                     )
 
+        except asyncio.CancelledError:
+            complete_claim(claim_path, status="interrupted")
+            raise
         except Exception as e:
+            if started:
+                complete_claim(claim_path, status="failed")
+            if not started:
+                has_trial_evidence = any(
+                    (child / "config.json").is_file() or (child / "result.json").is_file()
+                    for child in job_dir.iterdir() if child.is_dir()
+                ) if job_dir.exists() else False
+                if not has_trial_evidence:
+                    release_unstarted_claim(claim_path)
             return SlotExecutionResult(
                 slot_id=slot.slot_id,
                 job_name=slot.job_name,
@@ -275,6 +300,11 @@ class RecoveryExecutor:
 
         Shared with dry-run validation; never creates a Job or writes files.
         """
+        if self.manifest.is_formal or self.manifest.metadata.get("approvals"):
+            from harbor_agent_infra.recovery.claims import validate_approval
+
+            validate_approval(self.manifest, slot)
+        slot.validate_dispatch_budget()
         if not slot.can_substitute or slot.failure_classification.category.value != "engineering":
             raise ValueError(
                 f"Cannot substitute: count={slot.substitution_count}, max={slot.max_substitutions}"
@@ -284,6 +314,10 @@ class RecoveryExecutor:
         original_job_config = await self._load_original_job_config(slot)
         if original_job_config is None:
             raise ValueError("Could not load original job config")
+        if self.manifest.metadata.get("approval_source") == "auto_test":
+            if any(not (agent.import_path or "").endswith("fake_agent:FakeAgent")
+                   for agent in original_job_config.agents):
+                raise ValueError("auto_test approval is restricted to provider-free FakeAgent jobs")
 
         spec = getattr(self.run_config, "experiment", None)
         requested = getattr(getattr(spec, "agent", None), "codex_config", None)

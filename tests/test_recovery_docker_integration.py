@@ -69,7 +69,8 @@ def docker_fixture(tmp_path):
         )
         for i in range(3)
     ]
-    manifest = RecoveryManifest("original", None, datetime.now(), slots)
+    manifest = RecoveryManifest("original", None, datetime.now(), slots,
+                                metadata={"approval_source": "auto_test"})
     executor = RecoveryExecutor(
         manifest,
         SimpleNamespace(run=SimpleNamespace(output_dir=str(original))),

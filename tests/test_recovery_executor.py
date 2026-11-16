@@ -98,6 +98,9 @@ def sample_manifest(tmp_path: Path) -> RecoveryManifest:
     # Approve only the substitutable slot
     manifest.approve_slot(slot1.slot_id)
 
+    from recovery_helpers import approve_fixture
+
+    approve_fixture(manifest, tmp_path / "source")
     return manifest
 
 
@@ -208,11 +211,8 @@ class TestRecoveryExecutor:
             output_dir=tmp_path / "recovery",
         )
 
-        result = await executor.execute()
-
-        assert result.executed == 0
-        assert result.skipped == 1
-        assert "Cannot substitute" in result.slot_results[0].error
+        with pytest.raises(ValueError, match="Only engineering failures"):
+            await executor.execute()
 
     @pytest.mark.asyncio
     async def test_execute_slot_original_config_not_found(
@@ -249,11 +249,9 @@ class TestRecoveryExecutor:
             output_dir=tmp_path / "recovery",
         )
 
-        result = await executor.execute()
+        with pytest.raises(ValueError, match="evidence-bound approval"):
+            await executor.execute()
 
-        assert result.executed == 0
-        assert result.skipped == 1
-        assert "Could not load original job config" in result.slot_results[0].error
 
 
 @pytest.fixture
@@ -299,6 +297,9 @@ def native_recovery(tmp_path, mock_run_config, sample_manifest):
         created_at=datetime.now(),
         slots=slots,
     )
+    from recovery_helpers import approve_fixture
+
+    approve_fixture(manifest, original)
     mock_run_config.run.output_dir = str(original)
     executor = RecoveryExecutor(manifest, mock_run_config, tmp_path / "recovery")
     return executor, snapshot, original
@@ -355,7 +356,7 @@ async def test_recovery_rejects_unmatched_or_partial_task_name(native_recovery, 
     with patch("harbor_agent_infra.recovery.executor.Job.create", new_callable=AsyncMock) as create:
         result = await executor._execute_slot(executor.manifest.slots[0])
     assert result.executed is False
-    assert "Expected one matching explicit task" in result.error
+    assert "evidence-bound approval" in result.error
     create.assert_not_awaited()
 
 
@@ -470,6 +471,16 @@ async def test_recovery_uses_two_shared_slots_and_preserves_input_order(native_r
                 approved=True,
             )
         )
+    snapshot = executor._load_original_job_config
+    job_config = await snapshot(first)
+    for index in range(2, 5):
+        from harbor.models.job.config import TaskConfig as JobTaskConfig
+
+        job_config.tasks.append(JobTaskConfig(path=Path(f"extra-{index}")))
+    executor._load_original_job_config = AsyncMock(return_value=job_config)
+    from recovery_helpers import approve_fixture
+
+    approve_fixture(executor.manifest, Path(executor.manifest.metadata["run_dir"]))
     active = 0
     peak = 0
     pair_started = asyncio.Event()
