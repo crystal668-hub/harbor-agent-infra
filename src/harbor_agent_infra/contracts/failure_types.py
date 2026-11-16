@@ -13,16 +13,16 @@ class FailureCategory(StrEnum):
     CAPABILITY: Agent failed due to its own limitations (timeout, bad answer, low score).
                 These are valid observations and should NOT be retried.
 
-    ENGINEERING: Infrastructure/environment failures (image pull, network, auth, OOM).
+    ENGINEERING: Confirmed infrastructure/environment failures (image pull, network, auth, disk).
                  These are substitutable and can be retried (max 2 times).
 
-    SCORING: VGB runtime or verifier failures (not agent failures).
-             Agent output should be preserved and only re-scored.
+    PENDING_REVIEW: The available evidence is insufficient to decide whether
+                    the execution was valid or substitutable.
     """
 
     CAPABILITY = "capability"
     ENGINEERING = "engineering"
-    SCORING = "scoring"
+    PENDING_REVIEW = "pending_review"
 
 
 @dataclass(frozen=True)
@@ -42,15 +42,28 @@ class FailureClassification:
     is_substitutable: bool
     evidence: dict[str, Any]
     confidence: float = 1.0
+    phase: str = "unknown"
+    review_required: bool | None = None
 
     def __post_init__(self) -> None:
         """Validate consistency between category and substitutability."""
-        if self.category == FailureCategory.CAPABILITY and self.is_substitutable:
-            raise ValueError("CAPABILITY failures must not be substitutable")
+        if (
+            self.category in {FailureCategory.CAPABILITY, FailureCategory.PENDING_REVIEW}
+            and self.is_substitutable
+        ):
+            raise ValueError("CAPABILITY and PENDING_REVIEW failures must not be substitutable")
         if self.category == FailureCategory.ENGINEERING and not self.is_substitutable:
             raise ValueError("ENGINEERING failures must be substitutable")
         if not 0.0 <= self.confidence <= 1.0:
             raise ValueError(f"Confidence must be in [0, 1], got {self.confidence}")
+        if self.category == FailureCategory.PENDING_REVIEW and self.review_required is False:
+            raise ValueError("PENDING_REVIEW always requires human review")
+        if self.review_required is None:
+            object.__setattr__(
+                self,
+                "review_required",
+                self.category == FailureCategory.PENDING_REVIEW,
+            )
 
 
 # Known failure patterns
@@ -61,36 +74,42 @@ KNOWN_PATTERNS: dict[str, FailureClassification] = {
         reason="Failed to pull Docker image",
         is_substitutable=True,
         evidence={"type": "docker", "operation": "pull"},
+        phase="environment",
     ),
     "NetworkError": FailureClassification(
         category=FailureCategory.ENGINEERING,
         reason="Network connectivity issue",
         is_substitutable=True,
         evidence={"type": "network"},
+        phase="agent_execution",
     ),
     "AuthenticationError": FailureClassification(
         category=FailureCategory.ENGINEERING,
         reason="Authentication failure",
         is_substitutable=True,
         evidence={"type": "auth"},
+        phase="agent_setup",
     ),
     "DockerException": FailureClassification(
         category=FailureCategory.ENGINEERING,
         reason="Docker operation failure",
         is_substitutable=True,
         evidence={"type": "docker"},
+        phase="environment",
     ),
     "OutOfMemoryError": FailureClassification(
-        category=FailureCategory.ENGINEERING,
-        reason="Container ran out of memory",
-        is_substitutable=True,
+        category=FailureCategory.PENDING_REVIEW,
+        reason="Container may have run out of memory; evidence requires review",
+        is_substitutable=False,
         evidence={"type": "resource", "resource": "memory"},
+        confidence=0.8,
     ),
     "DiskFullError": FailureClassification(
         category=FailureCategory.ENGINEERING,
         reason="Disk space exhausted",
         is_substitutable=True,
         evidence={"type": "resource", "resource": "disk"},
+        phase="environment",
     ),
     # Capability failures
     "AgentTimeoutError": FailureClassification(
@@ -98,24 +117,28 @@ KNOWN_PATTERNS: dict[str, FailureClassification] = {
         reason="Agent exceeded time limit",
         is_substitutable=False,
         evidence={"type": "timeout"},
+        phase="agent_execution",
     ),
     "AgentError": FailureClassification(
         category=FailureCategory.CAPABILITY,
         reason="Agent encountered an internal error",
         is_substitutable=False,
         evidence={"type": "agent_error"},
+        phase="agent_execution",
     ),
     # Scoring failures
     "VerifierRuntimeError": FailureClassification(
-        category=FailureCategory.SCORING,
+        category=FailureCategory.PENDING_REVIEW,
         reason="VGB verifier runtime error",
         is_substitutable=False,  # Rescore only, don't rerun agent
         evidence={"type": "verifier_runtime"},
+        phase="scoring",
     ),
     "VerifierTimeoutError": FailureClassification(
-        category=FailureCategory.SCORING,
+        category=FailureCategory.PENDING_REVIEW,
         reason="VGB verifier timed out",
         is_substitutable=False,
         evidence={"type": "verifier_timeout"},
+        phase="scoring",
     ),
 }

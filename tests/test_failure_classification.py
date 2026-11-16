@@ -16,7 +16,7 @@ class TestFailureClassification:
 
     def test_capability_must_not_be_substitutable(self) -> None:
         """CAPABILITY failures must have is_substitutable=False."""
-        with pytest.raises(ValueError, match="CAPABILITY failures must not"):
+        with pytest.raises(ValueError, match="CAPABILITY.*must not"):
             FailureClassification(
                 category=FailureCategory.CAPABILITY,
                 reason="Test",
@@ -80,58 +80,57 @@ class TestClassifyFailure:
     def test_classify_verifier_runtime_error(self) -> None:
         """VerifierRuntimeError should be classified as SCORING."""
         result = classify_failure("VerifierRuntimeError", "VGB crashed")
-        assert result.category == FailureCategory.SCORING
+        assert result.category == FailureCategory.PENDING_REVIEW
         assert result.is_substitutable is False
         assert result.confidence == 1.0
 
     # Heuristic classification - Network
     def test_classify_network_error_from_message(self) -> None:
-        """Network errors detected in message should be ENGINEERING."""
+        """An unscoped network error requires review."""
         result = classify_failure(
             "RuntimeError",
             "Connection timeout while accessing API",
         )
-        assert result.category == FailureCategory.ENGINEERING
-        assert result.is_substitutable is True
-        assert result.confidence == 0.9
+        assert result.category == FailureCategory.PENDING_REVIEW
+        assert result.is_substitutable is False
 
     def test_classify_network_error_from_logs(self) -> None:
-        """Network errors in logs should be detected."""
+        """A network error without a phase requires review."""
         result = classify_failure(
             "RuntimeError",
             "Failed",
             logs="Error: connection refused on port 443",
         )
-        assert result.category == FailureCategory.ENGINEERING
-        assert result.is_substitutable is True
+        assert result.category == FailureCategory.PENDING_REVIEW
+        assert result.is_substitutable is False
 
     # Heuristic classification - OOM
     def test_classify_out_of_memory(self) -> None:
-        """OOM errors should be classified as ENGINEERING."""
+        """OOM errors should be classified as pending review."""
         result = classify_failure(
             "RuntimeError",
             "Container failed",
             logs="Process killed: out of memory",
         )
-        assert result.category == FailureCategory.ENGINEERING
-        assert result.is_substitutable is True
-        assert result.confidence == 0.95
+        assert result.category == FailureCategory.PENDING_REVIEW
+        assert result.is_substitutable is False
 
     def test_classify_oom_killed(self) -> None:
         """OOM killed should be detected."""
         result = classify_failure(None, None, logs="Container OOM killed")
-        assert result.category == FailureCategory.ENGINEERING
-        assert result.is_substitutable is True
+        assert result.category == FailureCategory.PENDING_REVIEW
+        assert result.is_substitutable is False
 
     # Heuristic classification - Disk
     def test_classify_disk_full(self) -> None:
         """Disk full errors should be ENGINEERING."""
         result = classify_failure(
-            "RuntimeError", "Failed to write", logs="Error: no space left on device"
+            "RuntimeError", "Failed to write", logs="Error: no space left on device",
+            phase="environment"
         )
         assert result.category == FailureCategory.ENGINEERING
         assert result.is_substitutable is True
-        assert result.confidence == 0.95
+        assert result.confidence == 0.9
 
     # Heuristic classification - Docker/Auth
     def test_classify_docker_auth_failure(self) -> None:
@@ -139,14 +138,15 @@ class TestClassifyFailure:
         result = classify_failure(
             "RuntimeError",
             "Pull access denied for image",
+            phase="environment",
         )
         assert result.category == FailureCategory.ENGINEERING
         assert result.is_substitutable is True
-        assert result.confidence == 0.85
+        assert result.confidence == 0.9
 
     def test_classify_manifest_unknown(self) -> None:
         """Manifest unknown should be detected."""
-        result = classify_failure(None, None, logs="manifest unknown")
+        result = classify_failure(None, None, logs="manifest unknown", phase="environment")
         assert result.category == FailureCategory.ENGINEERING
         assert result.is_substitutable is True
 
@@ -154,9 +154,9 @@ class TestClassifyFailure:
     def test_classify_verifier_by_exception_type(self) -> None:
         """Verifier in exception type should trigger SCORING."""
         result = classify_failure("CustomVerifierError", "Something went wrong")
-        assert result.category == FailureCategory.SCORING
+        assert result.category == FailureCategory.PENDING_REVIEW
         assert result.is_substitutable is False
-        assert result.confidence == 0.9
+        assert result.confidence == 1.0
 
     def test_classify_scoring_failure_from_logs(self) -> None:
         """Scoring failures in logs should be detected."""
@@ -165,38 +165,37 @@ class TestClassifyFailure:
             "Evaluation failed",
             logs="VGB runtime error: invalid output format",
         )
-        assert result.category == FailureCategory.SCORING
+        assert result.category == FailureCategory.PENDING_REVIEW
         assert result.is_substitutable is False
 
     # Exit code handling
     def test_classify_sigkill_with_timeout_context(self) -> None:
-        """Exit 137 with timeout context should be CAPABILITY."""
+        """Exit 137 with timeout context should be pending review."""
         result = classify_failure(
             "RuntimeError",
             "Process terminated",
             logs="timeout exceeded",
             exit_code=137,
         )
-        assert result.category == FailureCategory.CAPABILITY
+        assert result.category == FailureCategory.PENDING_REVIEW
         assert result.is_substitutable is False
-        assert result.confidence == 0.85
 
     def test_classify_sigkill_ambiguous(self) -> None:
-        """Exit 137 without clear context should be ENGINEERING with low confidence."""
+        """Exit 137 without clear context should be pending review."""
         result = classify_failure(
             "RuntimeError",
             "Process killed",
             exit_code=137,
         )
-        assert result.category == FailureCategory.ENGINEERING
-        assert result.is_substitutable is True
+        assert result.category == FailureCategory.PENDING_REVIEW
+        assert result.is_substitutable is False
         assert result.confidence == 0.6
 
     # Default behavior
     def test_classify_unknown_failure(self) -> None:
-        """Unknown failures should default to CAPABILITY with low confidence."""
+        """Unknown failures should default to pending review."""
         result = classify_failure("UnknownError", "Something weird happened")
-        assert result.category == FailureCategory.CAPABILITY
+        assert result.category == FailureCategory.PENDING_REVIEW
         assert result.is_substitutable is False
         assert result.confidence == 0.3
         assert "Unclassified" in result.reason
@@ -204,7 +203,7 @@ class TestClassifyFailure:
     def test_classify_with_no_information(self) -> None:
         """Classification with no info should still work."""
         result = classify_failure(None, None)
-        assert result.category == FailureCategory.CAPABILITY
+        assert result.category == FailureCategory.PENDING_REVIEW
         assert result.is_substitutable is False
         assert result.confidence == 0.3
 
@@ -248,5 +247,5 @@ class TestClassificationConsistency:
 
         for exc_type, msg in test_cases:
             result = classify_failure(exc_type, msg)
-            if result.category == FailureCategory.SCORING:
+            if result.category == FailureCategory.PENDING_REVIEW:
                 assert not result.is_substitutable, f"Failed for {exc_type}"
