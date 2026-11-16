@@ -321,7 +321,8 @@ def test_adjudication_allows_second_attempt_without_score_selection(native_runs,
     fresh["id"] = str(uuid5(NAMESPACE_URL, "second-attempt"))
     write(second, fresh)
     meta_path = second.parent.parent / "recovery-metadata.json"
-    meta = json.loads(meta_path.read_text()); meta["substitution_attempt"] = 2
+    meta = json.loads(meta_path.read_text())
+    meta["substitution_attempt"] = 2
     write(meta_path, meta)
     failed = json.loads(first.read_text())
     if first_validity != "valid":
@@ -333,7 +334,8 @@ def test_adjudication_allows_second_attempt_without_score_selection(native_runs,
         (first.parent / "verifier/vgb-evaluation.json").unlink()
         write(first, failed)
     p = batch2 / "recovery-manifest.json"
-    manifest = json.loads(p.read_text()); manifest["slots"][0]["substitution_count"] = 1
+    manifest = json.loads(p.read_text())
+    manifest["slots"][0]["substitution_count"] = 1
     manifest["metadata"] = {"replacement_adjudications": [
         replacement_decision(ot, op), replacement_decision(ot, first),
     ]}
@@ -693,7 +695,7 @@ def test_original_scoring_gap_is_preserved_for_reassessment(native_runs, tmp_pat
     ResultMerger(original, [], output).merge()
     audited = audit_run(output)
     slot = next(s for s in audited.slots if s.task_id == record["task_name"])
-    assert slot.failure_classification.category.value == "scoring"
+    assert slot.failure_classification.category.value == "pending_review"
     assert not slot.can_substitute
 
 
@@ -852,7 +854,9 @@ def test_exhausted_rate_limit_capability_zero_is_terminal(native_runs, tmp_path)
 
     original_results_path = original / "results.json"
     original_results = json.loads(original_results_path.read_text())
-    original_row = next(row for row in original_results["results"] if row["task_name"] == trial["task_name"])
+    original_row = next(
+        row for row in original_results["results"] if row["task_name"] == trial["task_name"]
+    )
     original_trial_id = original_row["trial_result"]["id"]
     original_row["substitution_count"] = 1
     original_row["attempts"].append({"trial_id": "first-failed-substitution", "ordinal": 1})
@@ -880,7 +884,7 @@ def test_exhausted_rate_limit_capability_zero_is_terminal(native_runs, tmp_path)
     trial_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
     metadata_sha256 = hashlib.sha256(metadata_path.read_bytes()).hexdigest()
     manifest_sha256 = hashlib.sha256(recovery_manifest_path.read_bytes()).hexdigest()
-    authorization = "Explicit final capability-zero approval after both substitutions were exhausted."
+    authorization = "Explicit final zero approval after both substitutions were exhausted."
     decision = {
         "schema_version": "capability-zero-disposition.v1",
         "approved_by_user": True,
@@ -927,7 +931,9 @@ def test_exhausted_rate_limit_capability_zero_is_terminal(native_runs, tmp_path)
         if item["task_name"] == trial["task_name"]
     )
     assert record["scored"] and record["vgb_domain_result"]["scores"]["score"] == 0.0
-    assert record["vgb_domain_result"]["scoring_source"] == "operator_capability_zero_exhausted_recovery"
+    assert record["vgb_domain_result"]["scoring_source"] == (
+        "operator_capability_zero_exhausted_recovery"
+    )
     assert record["vgb_domain_result"]["operator_disposition"]["exhausted_recovery"][
         "further_reruns_allowed"
     ] is False

@@ -292,6 +292,8 @@ def execution_code() -> dict[str, str]:
         "src/harbor_agent_infra/harbor",
         "src/harbor_agent_infra/timeout_rerun",
         "src/harbor_agent_infra/resume",
+        "src/harbor_agent_infra/recovery",
+        "src/harbor_agent_infra/contracts",
     ):
         paths.extend(
             p

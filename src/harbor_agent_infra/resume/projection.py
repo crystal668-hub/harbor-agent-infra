@@ -50,12 +50,23 @@ def event_sink(context):
 def _record(sink, context, item):
     result = item.result.model_copy(deep=True)
     result.trial_uri = item.directory.as_uri()
+    closure = item.directory / "protocol-zero.json"
+    terminal_time = result.finished_at
+    if terminal_time is None and closure.is_file():
+        terminal_time = datetime.fromisoformat(read_object(closure)["closed_at"])
     event = SimpleNamespace(result=result, trial_id=result.id, trial_name=result.trial_name,
-                            task_name=result.task_name, timestamp=result.finished_at,
+                            task_name=result.task_name, timestamp=terminal_time,
                             event=SimpleNamespace(value="end"))
     path = context.root / "per-record" / item.group / f"{result.trial_name}__{result.id}.json"
-    domain = saved_score(item.directory, item.task_name)
-    if domain and (not result.verifier_result or
+    from harbor_agent_infra.recovery.ledger import repaired_domain
+    from harbor_agent_infra.recovery.resolution import protocol_domain
+
+    native_path = item.directory / (
+        "result.json" if (item.directory / "result.json").exists() else "resume-checkpoint.json"
+    )
+    domain = (protocol_domain(native_path, result.model_dump(mode="json"))
+              or repaired_domain(item.directory) or saved_score(item.directory, item.task_name))
+    if domain and domain.get("scoring_source") != "protocol_zero" and (not result.verifier_result or
                    result.verifier_result.rewards.get("vgb_score") != domain["scores"]["score"]):
         raise ValueError("Native reward differs from scoring artifact")
     if path.exists():
@@ -67,7 +78,7 @@ def _record(sink, context, item):
             emitted = {"schema_version": "harbor-trial-event.v1",
                 "run_id": context.manifest["run_id"], "group_id": item.group,
                 "event": "end", "trial_id": str(result.id), "trial_name": result.trial_name,
-                "task_name": result.task_name, "timestamp": result.finished_at.isoformat(),
+                "task_name": result.task_name, "timestamp": terminal_time.isoformat(),
                 "status": status, "trial_result_path": str(item.directory / "result.json"),
                 "source": "reconstructed_from_native_terminal_result",
                 "exception": result.exception_info.model_dump(mode="json")
@@ -177,7 +188,9 @@ def synchronize(context: ResumeContext) -> bool:
                 stats.evals[key].pass_at_k = values
             if native.stats != stats or (not pending and not native.finished_at):
                 native.stats = stats
-                native.finished_at = max((r.finished_at for r in terminal), default=None)
+                native.finished_at = max(
+                    (r.finished_at for r in terminal if r.finished_at), default=None
+                )
                 if pending:
                     native.finished_at = None
                 native.updated_at = max(
@@ -188,7 +201,8 @@ def synchronize(context: ResumeContext) -> bool:
                                     "n_cancelled": stats.n_cancelled_trials, "status": status}
     remaining = [i.summary() for i in plan if i.action not in {"keep", "keep_failed"}]
     status = "partial" if remaining or any(
-        r.get("failure_mode") or not r.get("scored") for r in records
+        (r.get("failure_mode") and not (r.get("vgb_domain_result") or {}).get("closed"))
+        or not r.get("scored") for r in records
     ) else "completed"
     state_path = context.root / "resume-state.json"
     state = read_object(state_path) if state_path.is_file() else {}
@@ -223,7 +237,8 @@ def synchronize(context: ResumeContext) -> bool:
             g.update({k: v for k, v in native_groups.get(g["group_id"], {}).items()
                       if k in g or k in {"job_id", "job_dir", "status"}})
         if not remaining:
-            ends = [r["trial_result"]["finished_at"] for r in records]
+            ends = [r["trial_result"]["finished_at"] for r in records
+                    if r["trial_result"].get("finished_at")]
             if not manifest.get("finished_at"):
                 manifest["finished_at"] = max(ends, default=None)
             elif ends:

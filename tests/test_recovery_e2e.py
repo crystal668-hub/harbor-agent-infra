@@ -15,7 +15,6 @@ import pytest
 from harbor_agent_infra.contracts.failure_types import FailureCategory
 from harbor_agent_infra.recovery.analyzer import RecoveryAnalyzer
 from harbor_agent_infra.recovery.auditor import audit_run
-from harbor_agent_infra.recovery.executor import RecoveryExecutor
 from harbor_agent_infra.recovery.manifest import RecoveryManifest
 from harbor_agent_infra.recovery.merger import ResultMerger
 
@@ -170,14 +169,14 @@ class TestEndToEndRecovery:
             for s in manifest.slots
             if s.failure_classification.category == FailureCategory.ENGINEERING
         ]
-        capability_slots = [
+        pending_slots = [
             s
             for s in manifest.slots
-            if s.failure_classification.category == FailureCategory.CAPABILITY
+            if s.failure_classification.category == FailureCategory.PENDING_REVIEW
         ]
 
         assert len(engineering_slots) == 1
-        assert len(capability_slots) == 1
+        assert len(pending_slots) == 1
 
         # Phase 2: Approve (only engineering failure)
         manifest.approve_slot(slot_id=engineering_slots[0].slot_id)
@@ -228,7 +227,8 @@ class TestEndToEndRecovery:
 
         assert stats.total_failures == 2
         assert stats.engineering_failures == 1
-        assert stats.capability_failures == 1
+        assert stats.capability_failures == 0
+        assert stats.pending_review_failures == 1
         assert stats.approved_for_recovery == 1
         assert stats.successfully_recovered == 1
         assert stats.recovery_rate == 1.0

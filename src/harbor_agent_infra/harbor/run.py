@@ -407,6 +407,13 @@ class RunEventSink:
             if key in binding:
                 record_payload[key] = binding[key]
                 event_payload[key] = binding[key]
+        from harbor_agent_infra.recovery.resolution import protocol_domain
+
+        if trial_dump.get("id"):
+            protocol = protocol_domain(trial_dir / "result.json", trial_dump)
+            if protocol:
+                record_payload.update(scored=True, evaluable=True, vgb_domain_result=protocol,
+                                      score_source="protocol_zero", recovery_resolved=True)
         payload = {
             **record_payload,
             "trial_result": trial_dump,
@@ -423,6 +430,11 @@ class RunEventSink:
         payload: dict[str, Any],
         event_payload: dict[str, Any],
     ) -> None:
+        from harbor_agent_infra.recovery.scoring import record_initial
+
+        trial = payload.get("trial_result") or {}
+        if trial.get("id") and payload.get("trial_result_path"):
+            record_initial(Path(payload["trial_result_path"]).parent, trial)
         record_path.parent.mkdir(parents=True, exist_ok=True)
         temporary = record_path.with_suffix(".json.tmp")
         temporary.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")

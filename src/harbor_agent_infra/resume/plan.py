@@ -107,7 +107,14 @@ def inventory(context: ResumeContext, *, all_groups=False) -> list[ResumeTrial]:
                         "Final answer preserved, but original Trial identity is missing: "
                         f"{directory}"
                     )
-                action = "score" if answer or scored else "rerun"
+                from harbor_agent_infra.recovery.resolution import protocol_domain
+
+                if result and protocol_domain(directory / (
+                        "result.json" if (directory / "result.json").exists()
+                        else "resume-checkpoint.json"), result.model_dump(mode="json")):
+                    action, answer = "keep_failed", None
+                else:
+                    action = "score" if answer or scored else "rerun"
             plan.append(ResumeTrial(group, name, action, directory, result, answer))
         plan.extend(ResumeTrial(group, name, "start") for name in expected if name not in seen)
     return plan

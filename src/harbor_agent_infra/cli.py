@@ -49,6 +49,9 @@ def build_parser() -> argparse.ArgumentParser:
     from harbor_agent_infra.timeout_rerun.cli import register
 
     register(subparsers)
+    from harbor_agent_infra.recovery.commands import register as register_recovery
+
+    register_recovery(subparsers)
     subparsers.add_parser("doctor", help="check the local Phase 0 runtime")
     materialize = subparsers.add_parser(
         "materialize", help="validate an experiment and emit a Harbor JobConfig snapshot"
@@ -133,7 +136,10 @@ def build_parser() -> argparse.ArgumentParser:
     audit.add_argument(
         "--auto-approve-substitutable",
         action="store_true",
-        help="automatically approve all substitutable (engineering) failures"
+        help=(
+            "auto-approve substitutable failures for temporary/provider-free tests; "
+            "formal runs reject it"
+        ),
     )
 
     recover = subparsers.add_parser(
@@ -213,6 +219,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.command in {"score-repair", "recovery-migrate"}:
+        from harbor_agent_infra.recovery.commands import dispatch as recovery_dispatch
+
+        return recovery_dispatch(args)
     if args.command == "timeout-rerun":
         from harbor_agent_infra.timeout_rerun.cli import dispatch
 
@@ -474,6 +484,10 @@ def main(argv: list[str] | None = None) -> int:
         manifest = audit_run_from_artifacts(args.artifacts_dir, args.run_name)
 
         if args.auto_approve_substitutable:
+            if manifest.is_formal:
+                print("Error: formal runs require human recovery approval")
+                return 1
+            manifest.metadata["approval_source"] = "auto_test"
             manifest.approve_all_substitutable()
 
         # Determine output path
@@ -506,7 +520,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         scoring = sum(
             1 for s in manifest.slots
-            if s.failure_classification.category.value == "scoring"
+            if s.failure_classification.category.value == "pending_review"
         )
         engineering = sum(
             1 for s in manifest.slots
@@ -518,7 +532,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  Total failed slots: {total}")
         print(f"  - Capability failures: {capability} (agent limitations)")
         print(f"  - Engineering failures: {engineering} (infrastructure)")
-        print(f"  - Scoring failures: {scoring} (verifier errors)")
+        print(f"  - Pending review: {scoring} (including verifier errors)")
         print("\nRecovery Status:")
         print(f"  Substitutable slots: {substitutable}")
         print(f"  Approved for recovery: {approved}")
@@ -526,7 +540,7 @@ def main(argv: list[str] | None = None) -> int:
 
         if approved > 0:
             print(f"\n→ Run 'hai recover {output_path}' to execute recovery")
-        elif substitutable > 0 and not args.auto_approve_substitutable:
+        elif substitutable > 0 and not args.auto_approve_substitutable and not manifest.is_formal:
             print(
                 f"\n→ Run 'hai audit {args.run_name} --auto-approve-substitutable' to auto-approve"
             )
@@ -538,6 +552,11 @@ def main(argv: list[str] | None = None) -> int:
         from harbor_agent_infra.recovery.manifest import RecoveryManifest
 
         manifest = RecoveryManifest.load(args.manifest)
+        try:
+            manifest.validate_for_dispatch()
+        except ValueError as exc:
+            print(f"Recovery approval invalid: {exc}")
+            return 1
         approved = manifest.get_approved_slots()
 
         if not approved:

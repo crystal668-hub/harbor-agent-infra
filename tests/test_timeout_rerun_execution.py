@@ -167,7 +167,10 @@ def test_dry_run_is_read_only_and_checkpoint_is_not_repeated(tmp_path):
 
 def test_score_repair_never_runs_agent_and_is_bounded(tmp_path, monkeypatch):
     plan, manifest = campaign(tmp_path)
-    dispatch(plan, kind="VgbVerifierError", score=None)
+    path = dispatch(plan, kind="VgbVerifierError", score=None)
+    from recovery_helpers import approve_score
+
+    approve_score(path)
     monkeypatch.setattr(
         "harbor_agent_infra.timeout_rerun.execution.runtime_for", lambda cfg: object()
     )
@@ -203,6 +206,9 @@ def test_conditions_are_checked_against_frozen_inputs(tmp_path):
 def test_score_repair_success_keeps_native_execution_evidence(tmp_path, monkeypatch):
     plan, manifest = campaign(tmp_path)
     path = dispatch(plan, kind="VgbVerifierError", score=None)
+    from recovery_helpers import approve_score
+
+    approve_score(path)
     original = path.read_bytes()
     monkeypatch.setattr(
         "harbor_agent_infra.timeout_rerun.execution.runtime_for", lambda _: object()
@@ -258,7 +264,11 @@ def test_bound_invalid_answer_can_retry_without_mutating_evidence(tmp_path, scor
     item = state["slots"][plan["slots"][0]["slot_id"]]
     assert item["status"] == "engineering_approved" and item["next_ordinal"] == 2
     assert "score" not in item["attempts"][0]
-    assert item["attempts"][0]["original_outcome"]["status"] in {"completed", "scoring_pending"}
+    assert item["attempts"][0]["original_outcome"]["status"] in {
+        "completed",
+        "scoring_pending",
+        "review",
+    }
     assert files(path.parent) == original
     dispatch(plan, ordinal=2, score=0.75)
     assert scan(plan)["complete"]
@@ -297,13 +307,16 @@ def test_bound_hold_blocks_scoring_and_dispatch_without_approving_retry(
         scan(plan)
 
 
-@pytest.mark.parametrize("kind,answer,score", [
-    (None, "Request not processed", 0),
-    ("AgentTimeoutError", "Request not processed", 0),
-    ("SafetyRefusalError", "Request not processed", 0),
-    ("NonZeroAgentExitCodeError", "FINAL ANSWER: 42", 0),
-    ("NonZeroAgentExitCodeError", "42", 0.75),
-])
+@pytest.mark.parametrize(
+    "kind,answer,score",
+    [
+        (None, "Request not processed", 0),
+        ("AgentTimeoutError", "Request not processed", 0),
+        ("SafetyRefusalError", "Request not processed", 0),
+        ("NonZeroAgentExitCodeError", "FINAL ANSWER: 42", 0),
+        ("NonZeroAgentExitCodeError", "42", 0.75),
+    ],
+)
 def test_invalid_answer_override_preserves_effective_results(tmp_path, kind, answer, score):
     plan, _ = campaign(tmp_path)
     path = dispatch(plan, kind=kind, answer=answer, score=score)

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import math
 from datetime import datetime
@@ -11,6 +10,7 @@ from harbor.models.trial.result import TimingInfo
 from harbor.models.verifier.result import VerifierResult
 
 from adapters.vgb_verifier import evaluate_final_response
+from harbor_agent_infra.recovery.scoring import score_output
 from harbor_agent_infra.resume.io import read_object, write_object
 from harbor_agent_infra.resume.plan import ResumeTrial
 from integrations.vgb.runtime import VgbRuntime
@@ -71,21 +71,23 @@ async def score_interrupted(item: ResumeTrial, runtime: VgbRuntime | None) -> No
         if result.config.verifier.max_timeout_sec is not None:
             timeout = min(timeout, result.config.verifier.max_timeout_sec)
         try:
-            domain = await asyncio.wait_for(
-                evaluate_final_response(runtime, track=track, task_id=task_id,
-                                        response=item.answer.text), timeout=timeout,
+            domain = await score_output(
+                directory / ("result.json" if (directory / "result.json").exists()
+                             else "resume-checkpoint.json"),
+                item.answer.text, runtime, evaluate=evaluate_final_response, timeout=timeout,
+                allow_initial=True,
             )
         except BaseException as exc:
             provenance.update(status="interrupted" if not isinstance(exc, Exception) else "failed",
                               error_type=type(exc).__name__)
             write_object(provenance_path, provenance)
             raise
-        write_object(directory / "verifier/vgb-evaluation.json", {
-            "schema_version": "vgb-verifier-artifact.v1",
-            "vgb_status": "scored", "domain_result": domain,
-        })
     if not isinstance(domain, dict):
         raise ValueError("Scoring artifact must contain a mapping domain result")
+    if domain.get("scoring_source") == "protocol_zero":
+        provenance.update(status="protocol_zero", score_source="protocol_zero")
+        write_object(provenance_path, provenance)
+        return
     score = float(domain["scores"]["score"])
     rewards = result.verifier_result.rewards if result.verifier_result else None
     if rewards is not None and rewards.get("vgb_score") != score:

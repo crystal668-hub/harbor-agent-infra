@@ -54,6 +54,7 @@ def test_cli_exposes_only_canonical_command_names():
     assert set(subcommands.choices) == {
         "doctor", "materialize", "run", "summary", "view", "image",
         "audit", "recover", "merge", "analyze", "resume", "timeout-rerun",
+        "score-repair", "recovery-migrate",
     }
     args = parser.parse_args(["summary", "selected-snapshot", "--top-n", "10"])
     assert args.command == "summary" and args.top_n == 10

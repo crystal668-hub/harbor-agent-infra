@@ -63,18 +63,18 @@ def recovery_run_dir(tmp_path: Path) -> Path:
             ),
             approved=False,
         ),
-        # Scoring failure - approved
+        # Verifier failure - pending review
         RecoverySlot(
             job_name="codex-gpt",
             task_id="rdkit_004",
             original_trial_id="trial-0",
             failure_classification=FailureClassification(
-                category=FailureCategory.SCORING,
+                category=FailureCategory.PENDING_REVIEW,
                 reason="Verifier error",
-                is_substitutable=True,
+                is_substitutable=False,
                 evidence={},
             ),
-            approved=True,
+            approved=False,
         ),
     ]
 
@@ -148,14 +148,14 @@ class TestRecoveryAnalyzer:
         analyzer = RecoveryAnalyzer(run_dir=recovery_run_dir)
         stats = analyzer.analyze()
 
-        assert stats.substitutable_failures == 3  # 2 engineering + 1 scoring
+        assert stats.substitutable_failures == 2
 
     def test_analyze_approval_counts(self, recovery_run_dir: Path) -> None:
         """Analyzer should count approved slots."""
         analyzer = RecoveryAnalyzer(run_dir=recovery_run_dir)
         stats = analyzer.analyze()
 
-        assert stats.approved_for_recovery == 3  # 2 engineering + 1 scoring
+        assert stats.approved_for_recovery == 2
 
     def test_analyze_recovery_outcomes(self, recovery_run_dir: Path) -> None:
         """Analyzer should track recovery success/failure."""
@@ -170,9 +170,8 @@ class TestRecoveryAnalyzer:
         analyzer = RecoveryAnalyzer(run_dir=recovery_run_dir)
         stats = analyzer.analyze()
 
-        # 1 success out of 3 approved (but only 2 executed)
-        # Overall: 1/3 ≈ 0.33
-        assert 0.3 < stats.recovery_rate < 0.4
+        # 1 success out of 2 approved.
+        assert stats.recovery_rate == 0.5
 
         # Engineering: 1 success out of 2 approved = 0.5
         assert stats.engineering_recovery_rate == 0.5

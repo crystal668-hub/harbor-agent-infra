@@ -58,9 +58,23 @@ class VgbVerifier(BaseVerifier):
                 if configured_python
                 else VgbRuntime.from_environment()
             )
-            domain = await evaluate_final_response(
-                runtime, track=track, task_id=task_id, response=response,
-            )
+            from harbor_agent_infra.recovery.ledger import digest
+            from harbor_agent_infra.resume.io import write_object
+
+            invocation = self.trial_paths.agent_dir.parent / "scoring-invocation.json"
+            evidence = {"schema_version": "scoring-invocation.v1", "task_name": self.task.name,
+                        "answer_sha256": digest(response), "status": "started"}
+            write_object(invocation, evidence)
+            try:
+                domain = await evaluate_final_response(
+                    runtime, track=track, task_id=task_id, response=response,
+                )
+            except BaseException as exc:
+                evidence["status"] = "failed" if isinstance(exc, Exception) else "interrupted"
+                write_object(invocation, evidence)
+                raise
+            evidence["status"] = "completed"
+            write_object(invocation, evidence)
             score = domain["scores"]["score"]
         except Exception as exc:
             artifact.write_text(

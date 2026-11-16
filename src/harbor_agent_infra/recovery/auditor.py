@@ -9,7 +9,7 @@ from pathlib import Path
 
 from harbor_agent_infra.contracts.failure_types import FailureCategory, FailureClassification
 from harbor_agent_infra.contracts.run_category import RunCategory
-from harbor_agent_infra.recovery.classifier import classify_failure
+from harbor_agent_infra.recovery.classifier import classify_failure, failure_phase
 from harbor_agent_infra.recovery.manifest import RecoveryManifest, RecoverySlot
 
 
@@ -77,6 +77,7 @@ def audit_run(
                 exception_message=trial_info.get("exception_message"),
                 logs=trial_info.get("logs"),
                 exit_code=trial_info.get("exit_code"),
+                phase=trial_info.get("phase"),
             )
 
             # Check if this is already a recovery slot
@@ -166,15 +167,18 @@ def _find_failed_vgb_slots(run_dir: Path, run_name: str) -> list[RecoverySlot]:
         exception_type = record.get("execution_error_kind") or exception_info.get("exception_type")
         exception_message = record.get("error") or exception_info.get("exception_message")
         exit_code = _extract_exit_code(exception_message)
-        classification = classify_failure(
-            exception_type=exception_type,
-            exception_message=exception_message,
-            logs=logs,
-            exit_code=exit_code,
-        )
+        if trial_payload:
+            from harbor_agent_infra.recovery.decision import assess_trial
+
+            classification, _ = assess_trial(trial_payload)
+        else:
+            classification = classify_failure(
+                exception_type=exception_type, exception_message=exception_message,
+                logs=logs, exit_code=exit_code, phase="unknown",
+            )
         if record.get("merge_action") == "scoring_pending":
             classification = FailureClassification(
-                FailureCategory.SCORING,
+                FailureCategory.PENDING_REVIEW,
                 "Valid execution awaits scoring repair",
                 False,
                 {"source": "native_merge"},
@@ -182,12 +186,21 @@ def _find_failed_vgb_slots(run_dir: Path, run_name: str) -> list[RecoverySlot]:
             )
         elif record.get("merge_action") == "review":
             classification = FailureClassification(
-                FailureCategory.CAPABILITY,
+                FailureCategory.PENDING_REVIEW,
                 "Recovery execution requires review",
                 False,
                 {"source": "native_merge", "validity": "unknown"},
                 0.3,
             )
+        from harbor_agent_infra.recovery.resolution import protocol_domain
+
+        if trial_payload and protocol_domain(trial_result_path, trial_payload):
+            continue
+        if trial_payload:
+            from harbor_agent_infra.recovery.ledger import repaired_domain
+
+            if repaired_domain(trial_dir):
+                continue
         origin = record.get("recovery_origin") or {}
         job_name = origin.get("original_job") or (
             trial_dir.parent.name if trial_dir.parts else "unknown"
@@ -231,7 +244,7 @@ def _audit_native_recovery(run_dir: Path, run_name: str) -> list[RecoverySlot]:
         exc = trial.get("exception_info") or {}
         if validity == "scoring_pending":
             classification = FailureClassification(
-                FailureCategory.SCORING,
+                FailureCategory.PENDING_REVIEW,
                 "Valid execution awaits scoring repair",
                 False,
                 {"source": "native_recovery"},
@@ -239,7 +252,7 @@ def _audit_native_recovery(run_dir: Path, run_name: str) -> list[RecoverySlot]:
             )
         elif validity == "review":
             classification = FailureClassification(
-                FailureCategory.CAPABILITY,
+                FailureCategory.PENDING_REVIEW,
                 "Recovery execution requires review",
                 False,
                 {"source": "native_recovery", "validity": "unknown"},
@@ -247,7 +260,8 @@ def _audit_native_recovery(run_dir: Path, run_name: str) -> list[RecoverySlot]:
             )
         else:
             classification = classify_failure(
-                exc.get("exception_type"), exc.get("exception_message")
+                exc.get("exception_type"), exc.get("exception_message"),
+                phase=failure_phase(trial, exc.get("exception_type")),
             )
         result.append(
             RecoverySlot(
@@ -339,6 +353,7 @@ def _find_failed_trials(job_dir: Path) -> list[dict]:
             if exception_info:
                 failure_info["exception_type"] = exception_info.get("exception_type")
                 failure_info["exception_message"] = exception_info.get("exception_message")
+                failure_info["phase"] = failure_phase(trial, exception_info.get("exception_type"))
 
             # Try to get logs
             logs_path = job_dir / f"{trial_id}.log"

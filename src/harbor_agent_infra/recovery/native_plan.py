@@ -8,7 +8,6 @@ import math
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from harbor_agent_infra.recovery.classifier import classify_failure
 from harbor_agent_infra.recovery.manifest import RecoveryManifest
 
 
@@ -87,7 +86,8 @@ def _exhausted_rate_limit_capability_zero(path: Path, trial: dict, decision: dic
         isinstance(final.get("original_run"), str) and bool(final["original_run"]),
         isinstance(final.get("original_trial_id"), str) and bool(final["original_trial_id"]),
         isinstance(final.get("recovery_run"), str) and bool(final["recovery_run"]),
-        isinstance(final.get("slot_id"), str) and final["slot_id"].endswith("::" + trial.get("task_name", "")),
+        isinstance(final.get("slot_id"), str)
+        and final["slot_id"].endswith("::" + trial.get("task_name", "")),
         final.get("substitution_attempt") == 2,
         final.get("substitution_count") == 2,
         final.get("max_substitutions") == 2,
@@ -121,7 +121,8 @@ def _exhausted_rate_limit_capability_zero(path: Path, trial: dict, decision: dic
     return all((
         metadata.get("is_recovery") is True,
         metadata.get("original_run") == manifest.run_name == final.get("original_run"),
-        metadata.get("original_trial_id") == slot.original_trial_id == final.get("original_trial_id"),
+        metadata.get("original_trial_id")
+        == slot.original_trial_id == final.get("original_trial_id"),
         metadata.get("recovery_run") == recovery_root.name == final.get("recovery_run"),
         metadata.get("slot_id") == final.get("slot_id") == slot.slot_id,
         metadata.get("substitution_attempt") == 2,
@@ -129,17 +130,20 @@ def _exhausted_rate_limit_capability_zero(path: Path, trial: dict, decision: dic
         slot.approved is True,
         slot.substitution_count == 1,
         slot.max_substitutions == 2,
-        final.get("recovery_metadata_sha256") == hashlib.sha256(metadata_path.read_bytes()).hexdigest(),
-        final.get("recovery_manifest_sha256") == hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
+        final.get("recovery_metadata_sha256")
+        == hashlib.sha256(metadata_path.read_bytes()).hexdigest(),
+        final.get("recovery_manifest_sha256")
+        == hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
     ))
 
 
 def assessment(path: Path, trial: dict) -> tuple[str, dict | None]:
     """Validity and scoring are independent of Harbor lifecycle success."""
+    from harbor_agent_infra.recovery.ledger import repaired_domain
+    from harbor_agent_infra.recovery.resolution import protocol_domain
+
     exception = trial.get("exception_info") or {}
     kind = exception.get("exception_type")
-    setup = trial.get("agent_setup") or {}
-    execution = trial.get("agent_execution") or {}
     artifact_path = path.parent / "verifier" / "vgb-evaluation.json"
     decision_path = path.parent / "operator-scoring-disposition.json"
     if decision_path.is_file():
@@ -174,6 +178,12 @@ def assessment(path: Path, trial: dict) -> tuple[str, dict | None]:
             ),
             "operator_disposition": decision,
         }
+    protocol = protocol_domain(path, trial)
+    if protocol:
+        return "valid", protocol
+    repaired = repaired_domain(path.parent)
+    if repaired:
+        return "valid", repaired
     artifact = read_json(artifact_path) if artifact_path.is_file() else {}
     domain = artifact.get("domain_result")
     if artifact.get("vgb_status") == "scored":
@@ -195,14 +205,15 @@ def assessment(path: Path, trial: dict) -> tuple[str, dict | None]:
         domain = None
     if not kind:
         return ("valid" if domain else "scoring_pending"), domain
-    if kind == "AgentTimeoutError":
-        return "valid", domain
-    if setup.get("started_at") and not execution.get("started_at"):
+    from harbor_agent_infra.recovery.decision import assess_trial
+
+    classification, disposition = assess_trial(trial, has_verified_score=domain is not None)
+    if classification.category.value == "engineering":
         return "engineering", domain
-    classification = classify_failure(kind, exception.get("exception_message"))
-    if classification.category.value == "scoring" or "verifier" in kind.lower():
+    if classification.phase == "scoring":
         return "scoring_pending", domain
-    # Unknown execution failures, including SIGKILL, require an explicit decision.
+    if disposition.closed:
+        return "valid", domain
     return "review", domain
 
 
@@ -612,5 +623,14 @@ def _select(slot: SlotPlan, plan: NativeMergePlan) -> None:
             slot.selected = candidate
             slot.action = candidate.validity
             return
+    if fresh and slot.substitution_count == 2 and fresh[-1].validity == "engineering":
+        from harbor_agent_infra.recovery.resolution import zero_domain
+
+        candidate = fresh[-1]
+        candidate.domain = zero_domain(candidate.trial["task_name"],
+                                       "engineering_replacement_budget_exhausted", "engineering")
+        slot.selected = candidate
+        slot.action = "valid"
+        return
     if fresh:
         slot.action = "unrecovered"

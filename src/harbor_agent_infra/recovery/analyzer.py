@@ -21,6 +21,7 @@ class RecoveryStats:
     engineering_failures: int
     capability_failures: int
     scoring_failures: int
+    pending_review_failures: int
 
     # Substitution statistics
     substitutable_failures: int
@@ -44,6 +45,7 @@ class RecoveryStats:
             "engineering_failures": self.engineering_failures,
             "capability_failures": self.capability_failures,
             "scoring_failures": self.scoring_failures,
+            "pending_review_failures": self.pending_review_failures,
             "substitutable_failures": self.substitutable_failures,
             "approved_for_recovery": self.approved_for_recovery,
             "successfully_recovered": self.successfully_recovered,
@@ -97,11 +99,13 @@ class RecoveryAnalyzer:
             for slot in manifest.slots
             if slot.failure_classification.category == FailureCategory.CAPABILITY
         )
-        scoring_failures = sum(
+        pending_review_failures = sum(
             1
             for slot in manifest.slots
-            if slot.failure_classification.category == FailureCategory.SCORING
+            if slot.failure_classification.category == FailureCategory.PENDING_REVIEW
         )
+        # Compatibility alias for reports produced before the three-state contract.
+        scoring_failures = pending_review_failures
 
         # Count substitutable failures
         substitutable_failures = sum(
@@ -254,6 +258,7 @@ class RecoveryAnalyzer:
             engineering_failures=engineering_failures,
             capability_failures=capability_failures,
             scoring_failures=scoring_failures,
+            pending_review_failures=pending_review_failures,
             substitutable_failures=substitutable_failures,
             approved_for_recovery=approved_for_recovery,
             successfully_recovered=successfully_recovered,
@@ -285,7 +290,7 @@ class RecoveryAnalyzer:
         lines.append(f"  Total failures: {stats.total_failures}")
         lines.append(f"  Engineering: {stats.engineering_failures}")
         lines.append(f"  Capability: {stats.capability_failures}")
-        lines.append(f"  Scoring: {stats.scoring_failures}")
+        lines.append(f"  Pending review: {stats.pending_review_failures}")
         lines.append(f"  Substitutable: {stats.substitutable_failures}")
         lines.append("")
 

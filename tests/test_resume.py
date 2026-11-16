@@ -618,6 +618,7 @@ def test_scoring_respects_frozen_verifier_deadline(original, monkeypatch):
 def test_resume_resolves_only_exact_archived_lock(tmp_path, monkeypatch):
     import hashlib
     from types import SimpleNamespace
+
     from harbor_agent_infra.resume import context
 
     monkeypatch.setattr(context, 'PROJECT_ROOT', tmp_path)
@@ -636,3 +637,25 @@ def test_resume_resolves_only_exact_archived_lock(tmp_path, monkeypatch):
     archive.write_text('tampered')
     with pytest.raises(ValueError, match='unavailable or has changed'):
         context.validate_runtime_lock(ctx)
+
+
+def test_unfinished_checkpoint_scoring_zero_closes_without_forged_trial_finish(original):
+    from harbor_agent_infra.recovery.ledger import bind, finish, reserve
+    from harbor_agent_infra.recovery.resolution import write_zero
+    from harbor_agent_infra.resume.projection import synchronize
+
+    directory, result = add_trial(original, kind="CancelledError", finished=False)
+    codex_answer(directory)
+    path = directory / "result.json"
+    original_bytes = path.read_bytes()
+    ledger = directory / "attempt-ledger.json"
+    bind(ledger, {"trial_id": str(result.id)})
+    for _ in range(2):
+        entry = reserve(ledger, "scoring", trial_id=str(result.id))
+        finish(ledger, entry["reservation_id"], status="failed")
+    write_zero(path, reason="scoring_repair_budget_exhausted", category="engineering")
+    assert synchronize(resolve_context(str(original[0])))
+    payload = json.loads((original[0] / "results.json").read_text())
+    assert payload["results"][0]["vgb_domain_result"]["scores"]["score"] == 0
+    assert path.read_bytes() == original_bytes
+    assert json.loads(path.read_text())["finished_at"] is None

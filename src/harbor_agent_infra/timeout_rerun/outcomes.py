@@ -7,7 +7,6 @@ from pathlib import Path
 
 from harbor import JobConfig
 
-from harbor_agent_infra.recovery.classifier import classify_failure
 from harbor_agent_infra.resume.answers import final_answer
 from harbor_agent_infra.resume.io import read_object
 from harbor_agent_infra.resume.scoring import saved_score
@@ -17,6 +16,15 @@ TERMINAL = {"completed", "capability_zero", "engineering_zero", "scoring_zero"}
 
 
 def official_domain(path: Path, slot: dict) -> dict | None:
+    from harbor_agent_infra.recovery.ledger import repaired_domain
+    from harbor_agent_infra.recovery.resolution import protocol_domain
+
+    protocol = protocol_domain(path, read_object(path))
+    if protocol:
+        return protocol
+    repaired_domain_result = repaired_domain(path.parent)
+    if repaired_domain_result:
+        return repaired_domain_result
     repair_path = path.parent / "timeout-scoring-repair.json"
     repair = read_object(repair_path) if repair_path.is_file() else {}
     if repair.get("status") != "completed":
@@ -53,29 +61,38 @@ def verdict(path: Path, slot: dict) -> dict:
     except ValueError:
         return {"status": "review", "reason": "unreadable_final_evidence"}
     domain = official_domain(path, slot)
+    if domain and domain.get("scoring_source") == "protocol_zero":
+        return {"status": "scoring_zero", "reason": domain["reason"], "score": 0.0}
     if answer is not None:
         if domain is not None:
             score = domain["scores"]["score"]
             rewards = (trial.get("verifier_result") or {}).get("rewards") or {}
             repair = path.parent / "timeout-scoring-repair.json"
             repaired = read_object(repair) if repair.is_file() else {}
-            if rewards.get("vgb_score") != score and repaired.get("status") != "completed":
+            from harbor_agent_infra.recovery.ledger import repaired_domain
+
+            if (rewards.get("vgb_score") != score and repaired.get("status") != "completed"
+                    and repaired_domain(path.parent) is None):
                 raise ValueError("Official VGB artifact/reward mismatch")
             raw = domain.get("raw_answer") or {}
             if "response" in raw and raw["response"] != answer.text:
                 raise ValueError("Official score belongs to a different answer")
             return {"status": "completed", "score": score, "reason": "verified_final_and_vgb"}
-        repair_path = path.parent / "timeout-scoring-repair.json"
-        attempts = read_object(repair_path).get("attempts", []) if repair_path.exists() else []
-        if len(attempts) >= 2:
+        from harbor_agent_infra.recovery.ledger import attempts, ledger_path
+        from harbor_agent_infra.recovery.review import scoring_review
+
+        count = len(attempts(ledger_path(path.parent), "scoring"))
+        if count >= 2:
             return {"status": "scoring_zero", "reason": "scoring_retries_exhausted", "score": 0.0}
-        return {"status": "scoring_pending", "reason": "final_answer_needs_scoring"}
-    setup = trial.get("agent_setup") or {}
-    execution = trial.get("agent_execution") or {}
-    category = classify_failure(kind, ex.get("exception_message"))
-    if (setup.get("started_at") and not execution.get("started_at")) or (
-        category.category.value == "engineering" and category.confidence >= 0.8
-    ):
+        review_path = path.parent / "scoring-review.json"
+        if not review_path.is_file():
+            return {"status": "review", "reason": "scoring_review_required"}
+        scoring_review(path, answer.text, count)
+        return {"status": "scoring_pending", "reason": "approved_final_answer_scoring_repair"}
+    from harbor_agent_infra.recovery.decision import assess_trial
+
+    category, disposition = assess_trial(trial)
+    if not disposition.closed and category.category.value == "engineering":
         return {"status": "engineering_review", "reason": kind or category.reason}
     return {"status": "review", "reason": kind or "missing_final_evidence"}
 
@@ -127,7 +144,7 @@ def invalid_answer_review(path: Path, slot: dict, decision: dict, outcome: dict)
         or kind in {
             "CancelledError", "AgentTimeoutError", "AgentSafetyRefusalError", "SafetyRefusalError"
         }
-        or outcome["status"] not in {"completed", "scoring_pending"}
+        or outcome["status"] not in {"completed", "scoring_pending", "review"}
         or outcome.get("score", 0) != 0
         or answer is None
         # A hold cannot authorize replacement; it may quarantine quoted format
@@ -261,7 +278,9 @@ def scan(plan: dict, reviews: Path | None = None) -> dict:
                 if (
                     d["trial_id"] != trial["id"]
                     or d["evidence_sha256"] != digest(path)
-                    or (outcome["status"] in TERMINAL | {"scoring_pending"} and not invalid_answer)
+                    or ((outcome["status"] in TERMINAL | {"scoring_pending"}
+                         or outcome.get("reason") == "scoring_review_required")
+                        and not invalid_answer)
                 ):
                     raise ValueError("Review is stale or tries to replace an effective result")
                 used_decisions.add(key)

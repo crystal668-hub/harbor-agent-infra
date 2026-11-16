@@ -17,6 +17,7 @@ from harbor.environments.factory import EnvironmentFactory
 from harbor.utils.env import resolve_env_vars
 
 from adapters.vgb_verifier import evaluate_final_response
+from harbor_agent_infra.recovery.scoring import score_output
 from harbor_agent_infra.resume.answers import final_answer
 from harbor_agent_infra.resume.io import read_object, write_object
 from harbor_agent_infra.resume.lifecycle import attach_checkpoints, run_lock
@@ -188,34 +189,13 @@ async def repair_score(plan: dict, slot: dict, attempt: dict):
     timeout = (verifier.get("override_timeout_sec") or task["verifier"]["timeout_sec"]) * multiplier
     if verifier.get("max_timeout_sec") is not None:
         timeout = min(timeout, verifier["max_timeout_sec"])
-    while len(provenance["attempts"]) < plan["policy"]["scoring_retries"]:
-        entry = {"started_at": datetime.now(UTC).isoformat(), "status": "started"}
-        provenance["attempts"].append(entry)
-        write_object(provenance_path, provenance)  # Reserve retry before invoking a verifier.
-        try:
-            track, task_id = slot["task_name"].split("__", 1)
-            domain = await asyncio.wait_for(
-                evaluate_final_response(
-                    runtime, track=track, task_id=task_id, response=answer.text
-                ),
-                timeout=timeout,
-            )
-            entry["status"] = provenance["status"] = "completed"
-            provenance["domain_result"] = domain
-            # This single atomic record commits the score with its identity and budget.
-            write_object(provenance_path, provenance)
-            write_object(
-                path.parent / "verifier/vgb-evaluation.json",
-                {
-                    "schema_version": "vgb-verifier-artifact.v1",
-                    "vgb_status": "scored",
-                    "domain_result": domain,
-                },
-            )
-            return
-        except Exception as exc:
-            entry.update(status="failed", error_type=type(exc).__name__)
-            write_object(provenance_path, provenance)
+    domain = await score_output(path, answer.text, runtime, evaluate=evaluate_final_response,
+                                timeout=timeout)
+    provenance["domain_result"] = domain
+    provenance["status"] = (
+        "scoring_zero" if domain.get("scoring_source") == "protocol_zero" else "completed"
+    )
+    write_object(provenance_path, provenance)
 
 
 async def run_campaign(
