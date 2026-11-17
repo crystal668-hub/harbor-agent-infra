@@ -26,10 +26,14 @@ def saved_score(directory: Path, task_name: str) -> dict | None:
     domain = artifact.get("domain_result") or {}
     score = (domain.get("scores") or {}).get("score")
     track, task_id = task_name.split("__", 1)
-    if (domain.get("status") != "scored" or not isinstance(score, (int, float))
-            or isinstance(score, bool)
-            or not math.isfinite(score) or domain.get("track", track) != track
-            or domain.get("task_id", task_id) != task_id):
+    if (
+        domain.get("status") != "scored"
+        or not isinstance(score, (int, float))
+        or isinstance(score, bool)
+        or not math.isfinite(score)
+        or domain.get("track", track) != track
+        or domain.get("task_id", task_id) != task_id
+    ):
         raise ValueError(f"Invalid existing scoring evidence: {path}")
     return domain
 
@@ -41,15 +45,24 @@ async def score_interrupted(item: ResumeTrial, runtime: VgbRuntime | None) -> No
     directory = item.directory
     provenance_path = directory / "resume-scoring.json"
     now = datetime.now(result.started_at.tzinfo if result.started_at else None)
-    provenance = read_object(provenance_path) if provenance_path.exists() else {
-        "trial_id": str(result.id), "original_exception": (
-            result.exception_info.model_dump(mode="json") if result.exception_info else None
-        ), "original_finished_at": (result.finished_at.isoformat() if result.finished_at else None),
-        "started_at": now.isoformat(),
-        "answer_source": item.answer.source if item.answer else None,
-        "answer_sha256": hashlib.sha256(item.answer.text.encode()).hexdigest()
-        if item.answer else None,
-    }
+    provenance = (
+        read_object(provenance_path)
+        if provenance_path.exists()
+        else {
+            "trial_id": str(result.id),
+            "original_exception": (
+                result.exception_info.model_dump(mode="json") if result.exception_info else None
+            ),
+            "original_finished_at": (
+                result.finished_at.isoformat() if result.finished_at else None
+            ),
+            "started_at": now.isoformat(),
+            "answer_source": item.answer.source if item.answer else None,
+            "answer_sha256": hashlib.sha256(item.answer.text.encode()).hexdigest()
+            if item.answer
+            else None,
+        }
+    )
     if provenance["trial_id"] != str(result.id):
         raise ValueError("Scoring continuation identity mismatch")
     domain = saved_score(directory, item.task_name)
@@ -62,29 +75,39 @@ async def score_interrupted(item: ResumeTrial, runtime: VgbRuntime | None) -> No
         task_path = result.config.task.path
         if task_path is None:
             raise ValueError("Scoring requires a task path")
-        task = TaskConfig.model_validate_toml(
-            (task_path / "task.toml").read_text())
+        task = TaskConfig.model_validate_toml((task_path / "task.toml").read_text())
         multiplier = result.config.verifier_timeout_multiplier
         multiplier = result.config.timeout_multiplier if multiplier is None else multiplier
-        timeout = (result.config.verifier.override_timeout_sec or task.verifier.timeout_sec)
+        timeout = result.config.verifier.override_timeout_sec or task.verifier.timeout_sec
         timeout *= multiplier
         if result.config.verifier.max_timeout_sec is not None:
             timeout = min(timeout, result.config.verifier.max_timeout_sec)
         try:
             domain = await score_output(
-                directory / ("result.json" if (directory / "result.json").exists()
-                             else "resume-checkpoint.json"),
-                item.answer.text, runtime, evaluate=evaluate_final_response, timeout=timeout,
+                directory
+                / (
+                    "result.json"
+                    if (directory / "result.json").exists()
+                    else "resume-checkpoint.json"
+                ),
+                item.answer.text,
+                runtime,
+                evaluate=evaluate_final_response,
+                timeout=timeout,
                 allow_initial=True,
             )
         except BaseException as exc:
-            provenance.update(status="interrupted" if not isinstance(exc, Exception) else "failed",
-                              error_type=type(exc).__name__)
+            provenance.update(
+                status="interrupted" if not isinstance(exc, Exception) else "failed",
+                error_type=type(exc).__name__,
+            )
             write_object(provenance_path, provenance)
             raise
     if not isinstance(domain, dict):
         raise ValueError("Scoring artifact must contain a mapping domain result")
-    if domain.get("scoring_source") == "protocol_zero":
+    from harbor_agent_infra.recovery.resolution import is_protocol_zero
+
+    if is_protocol_zero(domain):
         provenance.update(status="protocol_zero", score_source="protocol_zero")
         write_object(provenance_path, provenance)
         return

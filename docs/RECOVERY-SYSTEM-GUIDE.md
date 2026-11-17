@@ -55,7 +55,10 @@ RecoveryManifest.approve_slot() 只同步旧展示字段，不制造人工授权
 137/143 及 verifier/评分异常默认是 `pending_review`；只有人工审核后才能决定工程替代或评分修复。
 正常 `AgentTimeoutError` 是 capability 观测，按协议计 0 分并可结案，不进入普通工程恢复待办。
 同一 slot 的工程替代和评分修复均由统一 `attempt-ledger.v1` 记录；各自最多追加两次，耗尽后
-写入 `protocol_zero`，保留原异常和尝试链，不冒充官方 VGB 评分。
+写入 `protocol_zero`，该 slot 的最终有效 reward 固定为 0，不能采用原生 verifier 返回的非 0 值。
+`scoring_source` 标明此 0 是协议裁定；原始 Trial、Verifier artifact 和 reward 留在 attempt evidence，
+保持原样以供审计，不进入选定代表的 reward、汇总或验收分数。选定记录和代表 Job 的有效
+`verifier_result.rewards`、VGB domain score 均为 0；disposition 记录原始 reward 与覆盖原因。
 当前账本不提供“底层评分进程尚未结束时禁止下一次评分”的运行时门禁；该并发约束不属于本次改动。
 
 ### 审批和迁移接口（2026-11-16）
@@ -141,8 +144,9 @@ materialized_snapshot，任务原始/目标目录checksum可复核，且除task.
 
 合并必须能核对每个获批 slot 的最终 outcome、原生 Trial、任务/配置身份及 VGB artifact/reward 一致性。
 选择较早的有效代表，不按最高分选择；待审证据会阻止跳到后来的成功尝试。
-预算耗尽且无有效代表时按账本生成 `protocol_zero` 代表；协议零分不冒充官方 verifier 成功，
-原始失败和全部尝试仍保留。
+预算耗尽且无有效代表时按账本生成 `protocol_zero` 代表，所选 Harbor reward 与 VGB domain score
+均设为 0。代表 Job 另存 `effective-reward-disposition.json` 绑定原生非 0 reward；
+原始失败和全部尝试证据保留，非 0 原始 verifier reward 不参与正式统计。
 合并不执行 Agent、不自动重评，也不覆盖原始和恢复来源。
 
 | 新快照产物 | 含义 |

@@ -154,7 +154,8 @@ async def preflight(plan: dict, configs: list[dict]):
             pull_policy="never",
             agent_name=harness,
             installation_mode="preinstalled",
-            output_path=Path(plan["root"]) / (
+            output_path=Path(plan["root"])
+            / (
                 f"preflight-{harness}-{slot['slot_id'][:8]}.json"
                 if condition_lock != Path(plan["root"]) / "runtime-lock.json"
                 else f"preflight-{harness}.json"
@@ -189,18 +190,23 @@ async def repair_score(plan: dict, slot: dict, attempt: dict):
     timeout = (verifier.get("override_timeout_sec") or task["verifier"]["timeout_sec"]) * multiplier
     if verifier.get("max_timeout_sec") is not None:
         timeout = min(timeout, verifier["max_timeout_sec"])
-    domain = await score_output(path, answer.text, runtime, evaluate=evaluate_final_response,
-                                timeout=timeout)
-    provenance["domain_result"] = domain
-    provenance["status"] = (
-        "scoring_zero" if domain.get("scoring_source") == "protocol_zero" else "completed"
+    domain = await score_output(
+        path, answer.text, runtime, evaluate=evaluate_final_response, timeout=timeout
     )
+    from harbor_agent_infra.recovery.resolution import is_protocol_zero
+
+    provenance["domain_result"] = domain
+    provenance["status"] = "scoring_zero" if is_protocol_zero(domain) else "completed"
     write_object(provenance_path, provenance)
 
 
 async def run_campaign(
-    manifest: Path, *, dry_run=False, reviews: Path | None = None,
-    env_file: Path | None = None, parallel: bool = False,
+    manifest: Path,
+    *,
+    dry_run=False,
+    reviews: Path | None = None,
+    env_file: Path | None = None,
+    parallel: bool = False,
 ) -> dict:
     plan = load_plan(manifest)
     root = Path(plan["root"])
@@ -239,6 +245,7 @@ async def run_campaign(
         try:
             for slot in repairs:
                 await repair_score(plan, slot, state["slots"][slot["slot_id"]]["attempts"][-1])
+
             async def run_job(config, items):
                 load_plan(manifest)  # Fail before dispatch if frozen sources/inputs drifted.
                 directory = root / "jobs" / config["job_name"]
@@ -254,7 +261,8 @@ async def run_campaign(
                 )
                 print(
                     f"Starting {config['job_name']}: {len(items)} slots, "
-                    f"concurrency {config['n_concurrent_trials']}", flush=True
+                    f"concurrency {config['n_concurrent_trials']}",
+                    flush=True,
                 )
                 job = await Job.create(JobConfig.model_validate(config))
                 attach_checkpoints(job)

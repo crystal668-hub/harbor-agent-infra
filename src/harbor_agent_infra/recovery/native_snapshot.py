@@ -110,6 +110,8 @@ def project_attempt(
             "scored": domain is not None,
             "evaluable": domain is not None,
             "vgb_domain_result": domain,
+        "effective_reward": (domain or {}).get("effective_reward"),
+        "score_source": (domain or {}).get("scoring_source"),
             "evaluation": (domain or {}).get("raw_evaluation"),
             "projection_source": "native_recovery_artifacts",
         }

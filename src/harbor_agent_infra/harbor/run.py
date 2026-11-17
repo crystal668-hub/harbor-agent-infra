@@ -76,12 +76,6 @@ def _job_execution_settings(job_config: dict[str, Any]) -> dict[str, Any]:
     return settings
 
 
-
-
-
-
-
-
 def _trial_dir(uri: str) -> Path:
     parsed = urlparse(uri)
     if parsed.scheme == "file":
@@ -409,14 +403,32 @@ class RunEventSink:
                 event_payload[key] = binding[key]
         from harbor_agent_infra.recovery.resolution import protocol_domain
 
+        effective_trial = trial_dump
         if trial_dump.get("id"):
-            protocol = protocol_domain(trial_dir / "result.json", trial_dump)
+            native_path = trial_dir / "result.json"
+            native_evidence = (
+                json.loads(native_path.read_text(encoding="utf-8"))
+                if native_path.is_file()
+                else trial_dump
+            )
+            protocol = protocol_domain(native_path, native_evidence)
             if protocol:
-                record_payload.update(scored=True, evaluable=True, vgb_domain_result=protocol,
-                                      score_source="protocol_zero", recovery_resolved=True)
+                from harbor_agent_infra.recovery.resolution import apply_effective_reward
+
+                effective_trial, reward_disposition = apply_effective_reward(trial_dump, protocol)
+                record_payload.update(
+                    scored=True,
+                    evaluable=True,
+                    vgb_domain_result=protocol,
+                    score_source="protocol_zero",
+                    effective_reward=0.0,
+                    effective_reward_disposition=reward_disposition,
+                    trial_result=effective_trial,
+                    recovery_resolved=True,
+                )
         payload = {
             **record_payload,
-            "trial_result": trial_dump,
+            "trial_result": effective_trial,
         }
         return record_path, payload, event_payload
 
@@ -477,11 +489,16 @@ async def run_paired_jobs(
     lock_payload = json.loads(lock_path.read_text(encoding="utf-8"))
     print("Running preflight chemistry check...", flush=True)
     chemistry = await asyncio.to_thread(
-        preflight_chemistry, runtime, lock_path,
+        preflight_chemistry,
+        runtime,
+        lock_path,
         output_path=output_root / "chemistry-preflight.json",
         pull_policy=spec.image.pull_policy,
-        **({"agent_name": spec.agent.adapter, "installation_mode": spec.agent.installation_mode}
-           if spec.agent.installation_mode == "preinstalled" else {}),
+        **(
+            {"agent_name": spec.agent.adapter, "installation_mode": spec.agent.installation_mode}
+            if spec.agent.installation_mode == "preinstalled"
+            else {}
+        ),
     )
     print("Preflight chemistry check completed.", flush=True)
     runtime_metadata = runtime.metadata()

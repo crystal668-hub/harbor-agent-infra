@@ -171,7 +171,14 @@ class FailureCategory(StrEnum):
 
 建议的 `action` 值为 `retain`、`agent_replacement`、`score_repair`、`protocol_zero`、
 `hold`；建议的终态为 `completed`、`protocol_zero`、`review_pending`、`interrupted`。
-`protocol_zero` 表示统计上可关闭，不表示官方 verifier 成功返回了 0。
+`protocol_zero` 表示该观测的**最终有效 reward 必须是 0**，不能让同一尝试产生的任何非 0
+VGB reward 进入选定代表、Harbor 汇总、`hai summary`、排名或正式验收。选定快照中的有效
+`verifier_result.rewards.vgb_score`、`verifier_result.rewards.reward` 与
+`vgb_domain_result.scores.score` 均为 0；`scoring_source=protocol_zero` 标明该 0 来自协议判定，
+不声称原 verifier 自然评分为 0。选定代表附带 `effective-reward-disposition.json`，记录协议来源
+及原始 Verifier reward；最终选定记录和代表 Job 中的有效 `reward` 必须为 0。原生 Trial、
+Verifier artifact 和原始 reward 保持不变，保存在 `evidence/attempts/` 和 disposition provenance
+中，只作审计证据。
 
 ### 5.3 统一审批记录
 
@@ -239,7 +246,8 @@ class FailureCategory(StrEnum):
 
 评分账本同时服务正式轮、`resume` 和 `timeout-rerun`：一次实际评分或重评只记一次，
 同一 Trial/答案/评分条件沿用已有消费记录。评分成功时采用实际 VGB 分数；评分修复额度耗尽
-且没有成功评分时写入 `protocol_zero`，保留原异常，不伪造官方 verifier 评分。
+且没有成功评分时写入 `protocol_zero`：选定代表的有效 reward 为 0，保留原异常，
+并在 disposition 中注明分值来源；原始 verifier reward 只作为非选定审计证据保留。
 
 ### 5.5 清单与恢复执行接口
 
@@ -348,7 +356,7 @@ CLI 应在识别为正式实验时返回明确错误，并要求使用人工审�
 - 审批字段不一致、重复 approval、错误 run/Trial/证据哈希拒绝。
 - 自动批准在正式 run 拒绝，在临时 fixture 允许并写入 `auto_test`。
 - 评分账本跨入口累计两次修复；工程替代耗尽和评分修复耗尽均生成协议零分。
-- `protocol_zero` 不产生官方 VGB reward，不覆盖原始异常，不增加 slot 数。
+- `protocol_zero` 的选定 reward 为 0，不让原生非 0 reward 进入统计；原始 Trial/artifact 保持可追溯，不增加 slot 数。
 
 ### Docker gate 和集成边界
 

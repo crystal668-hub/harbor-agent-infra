@@ -93,16 +93,21 @@ def test_publish_preserves_unselected_records_and_every_source_byte(tmp_path):
         merge_campaign(manifest, tmp_path / "amended")
 
 
-def test_protocol_zero_is_not_a_forged_official_score(tmp_path):
+def test_protocol_zero_is_the_effective_reward_and_retains_native_evidence(tmp_path):
+    import json
+
     _, plan, manifest = merge_fixture(tmp_path)
-    native_path = dispatch(plan, kind="AgentTimeoutError", answer=None, score=None)
+    native_path = dispatch(plan, kind="AgentTimeoutError", answer=None, score=0.8)
     native_before = native_path.read_bytes()
     result = merge_campaign(manifest, tmp_path / "amended")
     row = read_object(Path(result["selected_snapshots"][0]) / "results.json")["results"][0]
     assert row["vgb_domain_result"]["scores"]["score"] == 0
     assert row["vgb_domain_result"]["scoring_source"] == "timeout_amendment_protocol_zero"
     assert row["official_vgb_scored"] is False
-    assert row["trial_result"]["verifier_result"] is None
+    assert row["effective_reward_disposition"]["effective_reward"] == 0.0
+    assert row["trial_result"]["verifier_result"]["rewards"]["vgb_score"] == 0.0
+    assert row["raw"]["harbor_trial_result"]["verifier_result"]["rewards"]["vgb_score"] == 0.8
+    assert json.loads(native_path.read_text())["verifier_result"]["rewards"]["vgb_score"] == 0.8
     assert row["execution_error_kind"] == "AgentTimeoutError"
     assert native_path.read_bytes() == native_before
 

@@ -135,6 +135,15 @@ def project_replacement(
         if final["status"] == "completed"
         else zero_domain(slot["task_name"], final["reason"])
     )
+    reward_disposition = None
+    from harbor_agent_infra.recovery.resolution import apply_effective_reward, is_protocol_zero
+
+    if is_protocol_zero(domain):
+        record["trial_result"], reward_disposition = apply_effective_reward(
+            record["trial_result"], domain
+        )
+        record["effective_reward_disposition"] = reward_disposition
+        record["official_vgb_scored"] = False
     answer = (
         final_answer(origin.parent / "agent", slot["harness"])
         if final["status"] == "completed"
@@ -397,8 +406,7 @@ def merge_campaign(
             if reset:
                 usage_state["slots"]["archived_failed_attempts"] = {
                     "attempts": [
-                        {"path": item["archive_result_path"]}
-                        for item in reset["archived_attempts"]
+                        {"path": item["archive_result_path"]} for item in reset["archived_attempts"]
                     ]
                 }
             report = {

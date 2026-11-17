@@ -199,13 +199,15 @@ def test_condition_change_flag_does_not_accept_unsupported_image_changes(native_
     write(path, trial)
     manifest_path = recovery / "recovery-manifest.json"
     manifest = json.loads(manifest_path.read_text())
-    manifest["metadata"] = {"condition_change": {
-        "schema_version": "preinstalled-condition-change.v1",
-        "condition_id": "fixture-image-transition",
-        "authorization": "fixture approval",
-        "task_names": [trial["task_name"]],
-        "statistical_role": "new_condition_observation",
-    }}
+    manifest["metadata"] = {
+        "condition_change": {
+            "schema_version": "preinstalled-condition-change.v1",
+            "condition_id": "fixture-image-transition",
+            "authorization": "fixture approval",
+            "task_names": [trial["task_name"]],
+            "statistical_role": "new_condition_observation",
+        }
+    }
     write(manifest_path, manifest)
     plan = plan_native_merge(original, [recovery], allow_condition_change=True)
     assert any("Frozen trial execution conditions" in conflict for conflict in plan.conflicts)
@@ -279,9 +281,19 @@ def test_adjudicated_replacement_preserves_zero_and_input_evidence(native_runs, 
     assert metadata["slots"][0]["replacement_adjudications"] == [decision]
 
 
-@pytest.mark.parametrize("fault", [
-    "authorization", "reason", "hash", "trial", "anchor", "task", "duplicate", "no_next",
-])
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "authorization",
+        "reason",
+        "hash",
+        "trial",
+        "anchor",
+        "task",
+        "duplicate",
+        "no_next",
+    ],
+)
 def test_replacement_adjudication_rejects_unbound_decisions(native_runs, fault):
     original, recovery = native_runs
     path, trial = make_scored_original(original, recovery)
@@ -303,8 +315,10 @@ def test_replacement_adjudication_rejects_unbound_decisions(native_runs, fault):
     manifest = json.loads(p.read_text())
     manifest["metadata"] = {"replacement_adjudications": decisions}
     write(p, manifest)
-    assert any("Invalid replacement adjudication" in c
-               for c in plan_native_merge(original, [recovery]).conflicts)
+    assert any(
+        "Invalid replacement adjudication" in c
+        for c in plan_native_merge(original, [recovery]).conflicts
+    )
 
 
 @pytest.mark.parametrize("first_validity", ["valid", "review", "scoring_pending"])
@@ -327,8 +341,10 @@ def test_adjudication_allows_second_attempt_without_score_selection(native_runs,
     failed = json.loads(first.read_text())
     if first_validity != "valid":
         failed["exception_info"] = {
-            "exception_type": "OpenClawAgentIncompleteError" if first_validity == "review"
-            else "VgbVerifierError", "exception_message": "incomplete execution",
+            "exception_type": "OpenClawAgentIncompleteError"
+            if first_validity == "review"
+            else "VgbVerifierError",
+            "exception_message": "incomplete execution",
         }
         failed["verifier_result"] = None
         (first.parent / "verifier/vgb-evaluation.json").unlink()
@@ -336,9 +352,12 @@ def test_adjudication_allows_second_attempt_without_score_selection(native_runs,
     p = batch2 / "recovery-manifest.json"
     manifest = json.loads(p.read_text())
     manifest["slots"][0]["substitution_count"] = 1
-    manifest["metadata"] = {"replacement_adjudications": [
-        replacement_decision(ot, op), replacement_decision(ot, first),
-    ]}
+    manifest["metadata"] = {
+        "replacement_adjudications": [
+            replacement_decision(ot, op),
+            replacement_decision(ot, first),
+        ]
+    }
     write(p, manifest)
     plan = plan_native_merge(original, [batch2, batch1])
     assert not plan.conflicts
@@ -414,6 +433,51 @@ def test_budget_timeout_preserves_lifecycle_and_score(native_runs):
     assert plan.slots[0].selected.validity == "valid"
     assert plan.slots[0].selected.trial["exception_info"]["exception_type"] == "AgentTimeoutError"
     assert plan.slots[0].selected.domain["scores"]["score"] == 0.0
+
+
+def test_native_protocol_zero_overrides_effective_reward_but_preserves_attempt(
+    native_runs, tmp_path
+):
+    from harbor_agent_infra.recovery.merger import ResultMerger
+
+    original, recovery = native_runs
+    path = next(recovery.glob("jobs/*/*/result.json"))
+    trial = json.loads(path.read_text())
+    trial["exception_info"] = {
+        "exception_type": "AgentTimeoutError",
+        "exception_message": "Agent budget exhausted",
+        "exception_traceback": "synthetic timeout",
+        "occurred_at": "2026-11-16T00:01:00Z",
+    }
+    trial["verifier_result"] = {"rewards": {"vgb_score": 0.8, "reward": 0.8}}
+    write(path, trial)
+    write(
+        path.parent / "verifier/vgb-evaluation.json",
+        {
+            "vgb_status": "scored",
+            "domain_result": {
+                "status": "scored",
+                "track": "track",
+                "task_id": "task-0",
+                "scores": {"score": 0.8},
+            },
+        },
+    )
+    source_bytes = path.read_bytes()
+    output = tmp_path / "merged-effective-zero"
+    ResultMerger(original, [recovery], output).merge()
+    record = next(
+        row
+        for row in json.loads((output / "results.json").read_text())["results"]
+        if row["task_name"] == trial["task_name"]
+    )
+    assert record["vgb_domain_result"]["scoring_source"] == "protocol_zero"
+    assert record["vgb_domain_result"]["scores"]["score"] == 0.0
+    assert record["trial_result"]["verifier_result"]["rewards"]["vgb_score"] == 0.0
+    assert record["effective_reward_disposition"]["original_verifier_reward"]["vgb_score"] == 0.8
+    archived = next((output / "evidence/attempts/jobs").glob("*/*/result.json"))
+    assert json.loads(archived.read_text())["verifier_result"]["rewards"]["vgb_score"] == 0.8
+    assert path.read_bytes() == source_bytes
 
 
 def test_publish_native_snapshot_preserves_inputs_and_zero_score(native_runs, tmp_path):
@@ -548,7 +612,9 @@ def test_failed_recovery_counts_budget_and_next_batch_resolves_same_slot(native_
 
 @pytest.mark.parametrize("review_days", [1, 30])
 def test_merge_timing_counts_selected_recovery_not_waits_or_later_attempts(
-    native_runs, tmp_path, review_days,
+    native_runs,
+    tmp_path,
+    review_days,
 ):
     import shutil
 
@@ -778,27 +844,42 @@ def test_consolidated_timeout_keeps_exception_and_zero_score(native_runs, tmp_pa
 def test_capability_zero_survives_merge_without_rewriting_trial(native_runs, tmp_path, kind):
     from harbor_agent_infra.recovery.merger import ResultMerger
     from harbor_agent_infra.recovery.native_plan import assessment, scoring_evidence_sha256
+
     original, recovery = native_runs
     path = next(recovery.glob("jobs/*/*/result.json"))
     trial = json.loads(path.read_text())
-    trial.update(verifier_result=None, exception_info={
-        "exception_type": kind, "exception_message": "empty final response",
-        "exception_traceback": "fixture", "occurred_at": "2026-10-15T00:01:00Z",
-    })
+    trial.update(
+        verifier_result=None,
+        exception_info={
+            "exception_type": kind,
+            "exception_message": "empty final response",
+            "exception_traceback": "fixture",
+            "occurred_at": "2026-10-15T00:01:00Z",
+        },
+    )
     write(path, trial)
     write(path.parent / "verifier/vgb-evaluation.json", {"vgb_status": "error"})
     decision = {
-        "schema_version": "capability-zero-disposition.v1", "approved_by_user": True,
+        "schema_version": "capability-zero-disposition.v1",
+        "approved_by_user": True,
         "authorization": "User explicitly accepts empty output as capability zero",
-        "category": "capability", "score": 0.0, "trial_id": trial["id"],
-        "task_name": trial["task_name"], "evidence_sha256": scoring_evidence_sha256(trial),
+        "category": "capability",
+        "score": 0.0,
+        "trial_id": trial["id"],
+        "task_name": trial["task_name"],
+        "evidence_sha256": scoring_evidence_sha256(trial),
     }
     decision_path = path.parent / "operator-scoring-disposition.json"
     write(decision_path, decision)
     assert assessment(path, trial)[0] == "valid"
-    for key, value in [("score", 1), ("score", False), ("authorization", ""),
-                       ("trial_id", "wrong"), ("evidence_sha256", "stale"),
-                       ("approved_by_user", False)]:
+    for key, value in [
+        ("score", 1),
+        ("score", False),
+        ("authorization", ""),
+        ("trial_id", "wrong"),
+        ("evidence_sha256", "stale"),
+        ("approved_by_user", False),
+    ]:
         write(decision_path, {**decision, key: value})
         with pytest.raises(ValueError, match="Invalid capability-zero"):
             assessment(path, trial)
@@ -870,15 +951,17 @@ def test_exhausted_rate_limit_capability_zero_is_terminal(native_runs, tmp_path)
     job_dir = path.parent.parent
     metadata_path = job_dir / "recovery-metadata.json"
     metadata = json.loads(metadata_path.read_text())
-    metadata.update({
-        "is_recovery": True,
-        "original_run": original.name,
-        "original_job": Path(original_row["trial_result_path"]).parent.parent.name,
-        "original_trial_id": original_trial_id,
-        "recovery_run": recovery.name,
-        "substitution_count": 1,
-        "substitution_attempt": 2,
-    })
+    metadata.update(
+        {
+            "is_recovery": True,
+            "original_run": original.name,
+            "original_job": Path(original_row["trial_result_path"]).parent.parent.name,
+            "original_trial_id": original_trial_id,
+            "recovery_run": recovery.name,
+            "substitution_count": 1,
+            "substitution_attempt": 2,
+        }
+    )
     write(metadata_path, metadata)
 
     trial_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -927,16 +1010,20 @@ def test_exhausted_rate_limit_capability_zero_is_terminal(native_runs, tmp_path)
     merged = tmp_path / "merged-final-zero"
     ResultMerger(original, [recovery], merged).merge()
     record = next(
-        item for item in json.loads((merged / "results.json").read_text())["results"]
+        item
+        for item in json.loads((merged / "results.json").read_text())["results"]
         if item["task_name"] == trial["task_name"]
     )
     assert record["scored"] and record["vgb_domain_result"]["scores"]["score"] == 0.0
     assert record["vgb_domain_result"]["scoring_source"] == (
         "operator_capability_zero_exhausted_recovery"
     )
-    assert record["vgb_domain_result"]["operator_disposition"]["exhausted_recovery"][
-        "further_reruns_allowed"
-    ] is False
+    assert (
+        record["vgb_domain_result"]["operator_disposition"]["exhausted_recovery"][
+            "further_reruns_allowed"
+        ]
+        is False
+    )
     assert json.loads(path.read_text()) == trial
 
 

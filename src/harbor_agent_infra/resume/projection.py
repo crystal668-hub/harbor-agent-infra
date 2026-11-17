@@ -1,4 +1,5 @@
 """Reconcile Infra views from the original native directories, without regrading."""
+
 from __future__ import annotations
 
 import json
@@ -38,12 +39,14 @@ def slot_bindings(context):
 
 def event_sink(context):
     return RunEventSink(
-        context.root / "events/trials.jsonl", run_id=context.manifest["run_id"],
+        context.root / "events/trials.jsonl",
+        run_id=context.manifest["run_id"],
         harnesses={g: context.harness(g) for g in context.jobs},
         slot_bindings=slot_bindings(context),
-        network_policies={g["group_id"]: {p["task_name"]: p
-                          for p in g.get("network_policies", [])}
-                          for g in context.manifest["groups"]},
+        network_policies={
+            g["group_id"]: {p["task_name"]: p for p in g.get("network_policies", [])}
+            for g in context.manifest["groups"]
+        },
     )
 
 
@@ -54,9 +57,14 @@ def _record(sink, context, item):
     terminal_time = result.finished_at
     if terminal_time is None and closure.is_file():
         terminal_time = datetime.fromisoformat(read_object(closure)["closed_at"])
-    event = SimpleNamespace(result=result, trial_id=result.id, trial_name=result.trial_name,
-                            task_name=result.task_name, timestamp=terminal_time,
-                            event=SimpleNamespace(value="end"))
+    event = SimpleNamespace(
+        result=result,
+        trial_id=result.id,
+        trial_name=result.trial_name,
+        task_name=result.task_name,
+        timestamp=terminal_time,
+        event=SimpleNamespace(value="end"),
+    )
     path = context.root / "per-record" / item.group / f"{result.trial_name}__{result.id}.json"
     from harbor_agent_infra.recovery.ledger import repaired_domain
     from harbor_agent_infra.recovery.resolution import protocol_domain
@@ -64,25 +72,56 @@ def _record(sink, context, item):
     native_path = item.directory / (
         "result.json" if (item.directory / "result.json").exists() else "resume-checkpoint.json"
     )
-    domain = (protocol_domain(native_path, result.model_dump(mode="json"))
-              or repaired_domain(item.directory) or saved_score(item.directory, item.task_name))
-    if domain and domain.get("scoring_source") != "protocol_zero" and (not result.verifier_result or
-                   result.verifier_result.rewards.get("vgb_score") != domain["scores"]["score"]):
+    domain = (
+        protocol_domain(native_path, read_object(native_path))
+        or repaired_domain(item.directory)
+        or saved_score(item.directory, item.task_name)
+    )
+    from harbor_agent_infra.recovery.resolution import is_protocol_zero
+
+    native_trial_result = result.model_dump(mode="json")
+    reward_disposition = None
+    if is_protocol_zero(domain):
+        from harbor.models.verifier.result import VerifierResult
+
+        from harbor_agent_infra.recovery.resolution import apply_effective_reward
+
+        result_dump, reward_disposition = apply_effective_reward(native_trial_result, domain)
+        result = type(result).model_validate(result_dump)
+        result.verifier_result = VerifierResult(rewards={"vgb_score": 0.0, "reward": 0.0})
+    if (
+        domain
+        and domain.get("scoring_source") != "protocol_zero"
+        and (
+            not result.verifier_result
+            or result.verifier_result.rewards.get("vgb_score") != domain["scores"]["score"]
+        )
+    ):
         raise ValueError("Native reward differs from scoring artifact")
     if path.exists():
         old = read_object(path)
-        if (old.get("trial_result") == result.model_dump(mode="json")
-                and bool(old.get("scored")) == bool(domain)
-                and (not domain or old.get("vgb_domain_result") == domain)):
+        if (
+            old.get("trial_result") == result.model_dump(mode="json")
+            and bool(old.get("scored")) == bool(domain)
+            and (not domain or old.get("vgb_domain_result") == domain)
+        ):
             status = "failed" if result.exception_info else "completed"
-            emitted = {"schema_version": "harbor-trial-event.v1",
-                "run_id": context.manifest["run_id"], "group_id": item.group,
-                "event": "end", "trial_id": str(result.id), "trial_name": result.trial_name,
-                "task_name": result.task_name, "timestamp": terminal_time.isoformat(),
-                "status": status, "trial_result_path": str(item.directory / "result.json"),
+            emitted = {
+                "schema_version": "harbor-trial-event.v1",
+                "run_id": context.manifest["run_id"],
+                "group_id": item.group,
+                "event": "end",
+                "trial_id": str(result.id),
+                "trial_name": result.trial_name,
+                "task_name": result.task_name,
+                "timestamp": terminal_time.isoformat(),
+                "status": status,
+                "trial_result_path": str(item.directory / "result.json"),
                 "source": "reconstructed_from_native_terminal_result",
                 "exception": result.exception_info.model_dump(mode="json")
-                if result.exception_info else None}
+                if result.exception_info
+                else None,
+            }
             return old, emitted
     _, record, emitted = sink.project(event, group_id=item.group)
     harness = context.harness(item.group)
@@ -98,18 +137,33 @@ def _record(sink, context, item):
         answer = domain["raw_answer"]["response"]
     if domain:
         projected = project_schema_v5(
-            domain, group_id=item.group, record_id=result.trial_name, runner=record["runner"],
-            answer_text=answer, skills_enabled=item.group == "skills_on",
-            elapsed_seconds=record["elapsed_seconds"], observability=record["observability"],
+            domain,
+            group_id=item.group,
+            record_id=result.trial_name,
+            runner=record["runner"],
+            answer_text=answer,
+            skills_enabled=item.group == "skills_on",
+            elapsed_seconds=record["elapsed_seconds"],
+            observability=record["observability"],
         )
         # Retain native lifecycle/exception evidence independently of a valid score.
         for key in ("run_lifecycle_status", "execution_error_kind", "error"):
             projected.pop(key, None)
         record.update({**projected, "raw": {**record["raw"], **projected["raw"]}})
         record["vgb_domain_result"] = domain
+        if is_protocol_zero(domain):
+            record["effective_reward"] = 0.0
+            record["score_source"] = "protocol_zero"
+            record["effective_reward_disposition"] = reward_disposition
+            record.setdefault("raw", {})["harbor_trial_result"] = native_trial_result
+            record.setdefault("raw", {})["source_harbor_trial_result"] = native_trial_result
+            record["trial_result"] = result.model_dump(mode="json")
     record["task_id"] = item.task_name.split("__", 1)[1]
-    attempt = {"trial_id": str(result.id), "trial_result_path": str(item.directory / "result.json"),
-               "status": record["run_lifecycle_status"]}
+    attempt = {
+        "trial_id": str(result.id),
+        "trial_result_path": str(item.directory / "result.json"),
+        "status": record["run_lifecycle_status"],
+    }
     record.update(attempts=[attempt], final_attempt=attempt)
     provenance = item.directory / "resume-scoring.json"
     if provenance.exists():
@@ -159,17 +213,38 @@ def synchronize(context: ResumeContext) -> bool:
     records.sort(key=lambda r: (r["group_id"], r["trial_name"]))
     summaries, tracks, native_groups = {}, {}, {}
     for group, items in groups.items():
-        terminal = [i.result for i in items if i.action in {"keep", "keep_failed"}]
+        terminal = []
+        for item in items:
+            if item.action not in {"keep", "keep_failed"}:
+                continue
+            result = item.result
+            from harbor_agent_infra.recovery.resolution import protocol_domain
+
+            native_path = item.directory / (
+                "result.json"
+                if (item.directory / "result.json").exists()
+                else "resume-checkpoint.json"
+            )
+            if protocol_domain(native_path, read_object(native_path)):
+                from harbor.models.verifier.result import VerifierResult
+
+                result = result.model_copy(deep=True)
+                result.verifier_result = VerifierResult(rewards={"vgb_score": 0.0, "reward": 0.0})
+            terminal.append(result)
         pending = len(items) - len(terminal)
         stats = JobStats.from_trial_results(terminal, n_total_trials=len(items))
         status = "pending" if pending else "failed" if stats.n_errored_trials else "completed"
         rows = [r for r in records if r["group_id"] == group]
-        summaries[group] = {**_score_summary(rows), "status": status,
-                            "errors": stats.n_errored_trials,
-                            "cancelled": stats.n_cancelled_trials}
+        summaries[group] = {
+            **_score_summary(rows),
+            "status": status,
+            "errors": stats.n_errored_trials,
+            "cancelled": stats.n_cancelled_trials,
+        }
         tracks[group] = {
             t: _score_summary([r for r in rows if r["task_name"].split("__", 1)[0] == t])
-            for t in sorted({r["task_name"].split("__", 1)[0] for r in rows})}
+            for t in sorted({r["task_name"].split("__", 1)[0] for r in rows})
+        }
         path = context.job_dir(group) / "result.json"
         if path.is_file():
             native = JobResult.model_validate(read_object(path))
@@ -178,10 +253,13 @@ def synchronize(context: ResumeContext) -> bool:
             for result in terminal:
                 info = result.agent_info
                 key = JobStats.format_agent_evals_key(
-                    info.name, info.model_info.name if info.model_info else None,
-                    result.source or "adhoc")
+                    info.name,
+                    info.model_info.name if info.model_info else None,
+                    result.source or "adhoc",
+                )
                 rewards[key].append(
-                    result.verifier_result.rewards if result.verifier_result else None)
+                    result.verifier_result.rewards if result.verifier_result else None
+                )
             for key, values in rewards.items():
                 stats.evals[key].metrics = [Mean().compute(values)]
             for key, values in compute_pass_at_k_by_evals(terminal).items():
@@ -194,30 +272,53 @@ def synchronize(context: ResumeContext) -> bool:
                 if pending:
                     native.finished_at = None
                 native.updated_at = max(
-                    (r.finished_at for r in terminal), default=native.started_at)
+                    (r.finished_at for r in terminal), default=native.started_at
+                )
                 write_object(path, native.model_dump(mode="json", exclude={"trial_results"}))
-            native_groups[group] = {"job_id": str(native.id), "job_dir": str(path.parent),
-                                    "n_trials": len(items), "n_errors": stats.n_errored_trials,
-                                    "n_cancelled": stats.n_cancelled_trials, "status": status}
+            native_groups[group] = {
+                "job_id": str(native.id),
+                "job_dir": str(path.parent),
+                "n_trials": len(items),
+                "n_errors": stats.n_errored_trials,
+                "n_cancelled": stats.n_cancelled_trials,
+                "status": status,
+            }
     remaining = [i.summary() for i in plan if i.action not in {"keep", "keep_failed"}]
-    status = "partial" if remaining or any(
-        (r.get("failure_mode") and not (r.get("vgb_domain_result") or {}).get("closed"))
-        or not r.get("scored") for r in records
-    ) else "completed"
+    status = (
+        "partial"
+        if remaining
+        or any(
+            (r.get("failure_mode") and not (r.get("vgb_domain_result") or {}).get("closed"))
+            or not r.get("scored")
+            for r in records
+        )
+        else "completed"
+    )
     state_path = context.root / "resume-state.json"
     state = read_object(state_path) if state_path.is_file() else {}
     if remaining and state.get("status") == "running":
         status = "running"
     results_path = context.root / "results.json"
     envelope = read_object(results_path) if results_path.exists() else {}
-    envelope.update(schema_version=5, run_id=context.manifest["run_id"],
-                    run_mode=context.manifest.get("run_mode", "single_group"),
-                    selected_group=context.manifest.get("selected_group"),
-                    results=records, records=len(records), errors=[])
-    envelope["groups"] = [{"id": g, "skills_enabled": g == "skills_on", "status": s["status"]}
-                          for g, s in summaries.items()]
-    envelope["summary"] = {"timing": summarize_slot_timing(records), "group_order": list(groups),
-                           "groups": summaries, "group_track": tracks}
+    envelope.update(
+        schema_version=5,
+        run_id=context.manifest["run_id"],
+        run_mode=context.manifest.get("run_mode", "single_group"),
+        selected_group=context.manifest.get("selected_group"),
+        results=records,
+        records=len(records),
+        errors=[],
+    )
+    envelope["groups"] = [
+        {"id": g, "skills_enabled": g == "skills_on", "status": s["status"]}
+        for g, s in summaries.items()
+    ]
+    envelope["summary"] = {
+        "timing": summarize_slot_timing(records),
+        "group_order": list(groups),
+        "groups": summaries,
+        "group_track": tracks,
+    }
     if remaining or "pending_slots" in envelope:
         envelope["pending_slots"] = remaining
     write_object(results_path, envelope)
@@ -226,19 +327,35 @@ def synchronize(context: ResumeContext) -> bool:
         if not path.exists():
             continue
         manifest = read_object(path)
-        manifest.update(status=status, partial_run=status != "completed",
-                        group_summary=summaries, group_track_summary=tracks)
+        manifest.update(
+            status=status,
+            partial_run=status != "completed",
+            group_summary=summaries,
+            group_track_summary=tracks,
+        )
         if state.get("run_id") == context.manifest["run_id"]:
-            manifest["resume"] = {**(manifest.get("resume") or {}),
-                "supported": True, "resumed": True,
+            manifest["resume"] = {
+                **(manifest.get("resume") or {}),
+                "supported": True,
+                "resumed": True,
                 "previous_status": state.get("previous_status"),
-                "last_status": state["status"], "last_started_at": state.get("started_at")}
+                "last_status": state["status"],
+                "last_started_at": state.get("started_at"),
+            }
         for g in manifest.get("groups", []):
-            g.update({k: v for k, v in native_groups.get(g["group_id"], {}).items()
-                      if k in g or k in {"job_id", "job_dir", "status"}})
+            g.update(
+                {
+                    k: v
+                    for k, v in native_groups.get(g["group_id"], {}).items()
+                    if k in g or k in {"job_id", "job_dir", "status"}
+                }
+            )
         if not remaining:
-            ends = [r["trial_result"]["finished_at"] for r in records
-                    if r["trial_result"].get("finished_at")]
+            ends = [
+                r["trial_result"]["finished_at"]
+                for r in records
+                if r["trial_result"].get("finished_at")
+            ]
             if not manifest.get("finished_at"):
                 manifest["finished_at"] = max(ends, default=None)
             elif ends:

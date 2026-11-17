@@ -14,7 +14,7 @@
 
 | 检查 | 结果 |
 | --- | --- |
-| 完整 provider-free 回归：`uv run --locked --python 3.12 pytest -q -m 'not integration'` | 959 passed，109 deselected；集成项未计入通过 |
+| 完整 provider-free 回归：`uv run --locked --python 3.12 pytest -q -m 'not integration'` | 961 passed，109 deselected；集成项未计入通过 |
 | Ruff：`uv run --locked --python 3.12 ruff check src adapters tests` | 通过 |
 | `git diff --check`、本次文档相对链接核对 | 通过 |
 
@@ -26,7 +26,8 @@
 - 两个线程从不同目录提交同一原始slot/ordinal，仅一个消费成功。
 - 同一Trial在复制目录不能刷新评分预算；首次评分加两次修复正确区分。
 - 缺人工评分批准时不追加调用；账本损坏或中断预约不能自动转零分。
-- 零分处置保留原result.json；不伪造官方reward；再次调用不重复评分。
+- 零分处置将选定代表和代表Job的 effective reward 设为0；原生Trial/artifact/reward原样保存在证据副本；再次调用不重复评分。
+- 已有非0 verifier reward 的超时 Trial 在 native merge、timeout amendment 和 resume 投影中均以有效0进入选定 reward；原生结果/Verifier artifact保持原样，并在 disposition 保存原始 reward。
 - score-repair dry-run不加载VGB、不写文件；迁移预览不保留执行批准、不改原件。
 
 测试使用独立临时控制目录，未读写正在运行的正式实验控制账本。

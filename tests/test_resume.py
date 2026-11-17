@@ -21,6 +21,7 @@ def save(path, value):
 @pytest.fixture
 def original(tmp_path, monkeypatch):
     from harbor_agent_infra.resume import context
+
     monkeypatch.setattr(context, "PROJECT_ROOT", tmp_path)
     root = tmp_path / "run-artifacts/formal/codex-deepseek-repeat1"
     task = root / "tasks/track__one"
@@ -30,40 +31,77 @@ def original(tmp_path, monkeypatch):
     (task / "environment/Dockerfile").write_text("FROM scratch\n")
     (task / "tests").mkdir()
     (task / "tests/test.sh").write_text("#!/bin/sh\nexit 0\n")
-    config = JobConfig(job_name="original-skills_off", jobs_dir=root / "jobs",
-                       agents=[{"name": "oracle"}], tasks=[{"path": str(task)}],
-                       n_attempts=1, retry={"max_retries": 0},
-                       verifier={"import_path": "adapters.vgb_verifier:VgbVerifier"})
+    config = JobConfig(
+        job_name="original-skills_off",
+        jobs_dir=root / "jobs",
+        agents=[{"name": "oracle"}],
+        tasks=[{"path": str(task)}],
+        n_attempts=1,
+        retry={"max_retries": 0},
+        verifier={"import_path": "adapters.vgb_verifier:VgbVerifier"},
+    )
     job_dir = config.jobs_dir / config.job_name
     save(job_dir / "config.json", config.model_dump(mode="json"))
-    save(job_dir / "result.json", {"id": str(uuid4()),
-         "started_at": datetime.now(UTC).isoformat(), "n_total_trials": 1, "stats": {}})
+    save(
+        job_dir / "result.json",
+        {
+            "id": str(uuid4()),
+            "started_at": datetime.now(UTC).isoformat(),
+            "n_total_trials": 1,
+            "stats": {},
+        },
+    )
     save(root / "frozen-jobs/skills_off.json", config.model_dump(mode="json"))
-    save(root / "protocol.json", {"run_id": root.name, "harness": "codex",
-                                  "provider": "deepseek", "repeat_index": 0})
-    save(root / "runtime-manifest.json", {
-        "schema_version": "harbor-single-group-runtime-manifest.v1", "run_id": root.name,
-        "status": "cancelled", "started_at": "2026-10-25T00:00:00+00:00",
-        "selected_group": "skills_off", "run_mode": "single_group",
-        "groups": [{"group_id": "skills_off", "agent_name": "codex",
-                    "job_config": config.model_dump(mode="json"), "job_dir": str(job_dir)}]})
+    save(
+        root / "protocol.json",
+        {"run_id": root.name, "harness": "codex", "provider": "deepseek", "repeat_index": 0},
+    )
+    save(
+        root / "runtime-manifest.json",
+        {
+            "schema_version": "harbor-single-group-runtime-manifest.v1",
+            "run_id": root.name,
+            "status": "cancelled",
+            "started_at": "2026-10-25T00:00:00+00:00",
+            "selected_group": "skills_off",
+            "run_mode": "single_group",
+            "groups": [
+                {
+                    "group_id": "skills_off",
+                    "agent_name": "codex",
+                    "job_config": config.model_dump(mode="json"),
+                    "job_dir": str(job_dir),
+                }
+            ],
+        },
+    )
     return root, config
 
 
 def add_trial(original, *, kind=None, finished=True):
     _, job = original
-    config = TrialConfig(task=job.tasks[0], trials_dir=job.jobs_dir / job.job_name,
-                         trial_name="track__one__trial", agent=job.agents[0],
-                         verifier=job.verifier, environment=job.environment)
+    config = TrialConfig(
+        task=job.tasks[0],
+        trials_dir=job.jobs_dir / job.job_name,
+        trial_name="track__one__trial",
+        agent=job.agents[0],
+        verifier=job.verifier,
+        environment=job.environment,
+    )
     directory = config.trials_dir / config.trial_name
-    result = TrialResult(id=uuid4(), task_name="track__one", trial_name=config.trial_name,
-                         trial_uri=directory.as_uri(), task_id=config.task.get_task_id(),
-                         task_checksum="fixture", config=config,
-                         agent_info=AgentInfo(name="codex", version="fixture"),
-                         started_at=datetime.now(UTC),
-                         finished_at=datetime.now(UTC) if finished else None,
-                         exception_info=ExceptionInfo.from_exception(RuntimeError("fixture"))
-                         if kind else None)
+    result = TrialResult(
+        id=uuid4(),
+        task_name="track__one",
+        trial_name=config.trial_name,
+        trial_uri=directory.as_uri(),
+        task_id=config.task.get_task_id(),
+        task_checksum="fixture",
+        config=config,
+        agent_info=AgentInfo(name="codex", version="fixture"),
+        started_at=datetime.now(UTC),
+        finished_at=datetime.now(UTC) if finished else None,
+        exception_info=ExceptionInfo.from_exception(RuntimeError("fixture")) if kind else None,
+    )
     if kind:
         result.exception_info.exception_type = kind
     save(directory / "config.json", config.model_dump(mode="json"))
@@ -98,7 +136,7 @@ def test_env_autoload_does_not_require_unused_skills(original, monkeypatch):
     workspace = root.parents[2]
     path = workspace / "configs/experiments/property-calculation/codex/vgb-deepseek.config.yaml"
     path.parent.mkdir(parents=True)
-    path.write_text('run:\n  skills_root: ${MISSING_SKILLS}\n  vgb_python: ${VGB_PYTHON}\n')
+    path.write_text("run:\n  skills_root: ${MISSING_SKILLS}\n  vgb_python: ${VGB_PYTHON}\n")
     (workspace / ".env").write_text("VGB_PYTHON=/fixture/python\nDEEPSEEK_API_KEY=fixture\n")
     monkeypatch.delenv("VGB_PYTHON", raising=False)
     monkeypatch.setenv("DEEPSEEK_API_KEY", "explicit")
@@ -120,24 +158,30 @@ def test_atomic_write_is_noop_for_same_metadata(tmp_path):
 def codex_answer(directory, *, complete=True):
     path = directory / "agent/codex.txt"
     path.parent.mkdir(exist_ok=True)
-    rows = [{"type": "turn.started"},
-            {"type": "item.completed", "item": {"type": "agent_message", "text": "42"}}]
+    rows = [
+        {"type": "turn.started"},
+        {"type": "item.completed", "item": {"type": "agent_message", "text": "42"}},
+    ]
     if complete:
         rows.append({"type": "turn.completed"})
     path.write_text("\n".join(json.dumps(r) for r in rows))
 
 
-@pytest.mark.parametrize(("kind", "finished", "answer", "action"), [
-    (None, True, False, "keep"),
-    ("AgentTimeoutError", True, True, "keep_failed"),
-    ("ConnectionError", True, True, "keep_failed"),
-    ("CancelledError", True, True, "score"),
-    ("CancelledError", True, False, "rerun"),
-    (None, False, True, "score"),
-    (None, False, False, "rerun"),
-])
+@pytest.mark.parametrize(
+    ("kind", "finished", "answer", "action"),
+    [
+        (None, True, False, "keep"),
+        ("AgentTimeoutError", True, True, "keep_failed"),
+        ("ConnectionError", True, True, "keep_failed"),
+        ("CancelledError", True, True, "score"),
+        ("CancelledError", True, False, "rerun"),
+        (None, False, True, "score"),
+        (None, False, False, "rerun"),
+    ],
+)
 def test_inventory_actions(original, kind, finished, answer, action):
     from harbor_agent_infra.resume.plan import inventory
+
     directory, _ = add_trial(original, kind=kind, finished=finished)
     if answer:
         codex_answer(directory)
@@ -149,6 +193,7 @@ def test_inventory_actions(original, kind, finished, answer, action):
 
 def test_missing_result_is_checked_before_cleanup(original):
     from harbor_agent_infra.resume.plan import inventory
+
     directory, result = add_trial(original, finished=False)
     (directory / "result.json").unlink()
     codex_answer(directory)
@@ -160,6 +205,7 @@ def test_missing_result_is_checked_before_cleanup(original):
 
 def test_no_final_answer_vs_unreadable_evidence(original):
     from harbor_agent_infra.resume.plan import inventory
+
     directory, _ = add_trial(original, kind="CancelledError")
     codex_answer(directory, complete=False)
     assert inventory(resolve_context(str(original[0])))[0].action == "rerun"
@@ -171,12 +217,14 @@ def test_no_final_answer_vs_unreadable_evidence(original):
 
 def test_unstarted_task(original):
     from harbor_agent_infra.resume.plan import inventory
+
     assert inventory(resolve_context(str(original[0])))[0].action == "start"
 
 
 @pytest.mark.parametrize("harness", ["openclaw", "hermes", "claude-code"])
 def test_native_final_answer_and_tool_preamble(tmp_path, harness):
     from harbor_agent_infra.resume.answers import final_answer
+
     if harness == "openclaw":
         path = tmp_path / "openclaw.session.jsonl"
         rows = [{"message": {"role": "assistant", "content": "42", "stopReason": "stop"}}]
@@ -203,6 +251,7 @@ def test_score_interrupted_reuses_artifact_after_commit_window(original, monkeyp
 
     from harbor_agent_infra.resume import scoring
     from harbor_agent_infra.resume.plan import inventory
+
     directory, old = add_trial(original, kind="CancelledError")
     codex_answer(directory)
     calls = []
@@ -232,6 +281,7 @@ def test_scoring_error_never_discards_answer(original, monkeypatch):
 
     from harbor_agent_infra.resume import scoring
     from harbor_agent_infra.resume.plan import inventory
+
     directory, _ = add_trial(original, kind="CancelledError")
     codex_answer(directory)
     before = (directory / "result.json").read_bytes()
@@ -241,8 +291,9 @@ def test_scoring_error_never_discards_answer(original, monkeypatch):
 
     monkeypatch.setattr(scoring, "evaluate_final_response", fail)
     with pytest.raises(RuntimeError):
-        asyncio.run(scoring.score_interrupted(
-            inventory(resolve_context(str(original[0])))[0], object()))
+        asyncio.run(
+            scoring.score_interrupted(inventory(resolve_context(str(original[0])))[0], object())
+        )
     assert before == (directory / "result.json").read_bytes()
     assert (directory / "agent/codex.txt").exists()
     assert inventory(resolve_context(str(original[0])))[0].action == "score"
@@ -262,8 +313,11 @@ def local_only(monkeypatch):
 
 
 def snapshot(root):
-    return {str(p.relative_to(root)): (p.read_bytes(), p.stat().st_mtime_ns)
-            for p in root.rglob("*") if p.is_file()}
+    return {
+        str(p.relative_to(root)): (p.read_bytes(), p.stat().st_mtime_ns)
+        for p in root.rglob("*")
+        if p.is_file()
+    }
 
 
 def test_resume_noop_preserves_complete_trial_and_metadata(original, local_only):
@@ -305,8 +359,12 @@ def test_resume_score_only_never_creates_job(original, local_only, monkeypatch):
     assert data["records"] == 1 and data["results"][0]["scored"]
     assert data["results"][0]["trial_result"]["id"] == str(result.id)
     assert data["summary"]["timing"]["total_seconds"] is None
-    assert json.loads((config.jobs_dir / config.job_name / "result.json").read_text())["stats"][
-        "n_errored_trials"] == 0
+    assert (
+        json.loads((config.jobs_dir / config.job_name / "result.json").read_text())["stats"][
+            "n_errored_trials"
+        ]
+        == 0
+    )
     assert not (root / "resume").exists()
     before = snapshot(root)
     asyncio.run(local_only.resume_run(str(root)))
@@ -333,26 +391,42 @@ def install_synthetic_trial(monkeypatch, calls):
         async def run(self):
             calls.append(self.config)
             cfg = self.config
-            result = TrialResult(id=uuid4(), task_name=cfg.task.path.name,
-                trial_name=cfg.trial_name, trial_uri=self.directory.as_uri(),
-                task_id=cfg.task.get_task_id(), task_checksum="fixture", config=cfg,
+            result = TrialResult(
+                id=uuid4(),
+                task_name=cfg.task.path.name,
+                trial_name=cfg.trial_name,
+                trial_uri=self.directory.as_uri(),
+                task_id=cfg.task.get_task_id(),
+                task_checksum="fixture",
+                config=cfg,
                 agent_info=AgentInfo(name="codex", version="fixture"),
-                started_at=datetime.now(UTC))
+                started_at=datetime.now(UTC),
+            )
             save(self.directory / "config.json", cfg.model_dump(mode="json"))
 
             async def emit(kind):
-                event = SimpleNamespace(event=kind, config=cfg, result=result,
-                    trial_id=result.id, trial_name=cfg.trial_name, task_name=result.task_name,
-                    timestamp=datetime.now(UTC))
+                event = SimpleNamespace(
+                    event=kind,
+                    config=cfg,
+                    result=result,
+                    trial_id=result.id,
+                    trial_name=cfg.trial_name,
+                    task_name=result.task_name,
+                    timestamp=datetime.now(UTC),
+                )
                 for hook in self.hooks[kind]:
                     await hook(event)
 
             await emit(TrialEvent.START)
             codex_answer(self.directory)
             result.verifier_result = VerifierResult(rewards={"vgb_score": 1, "reward": 1})
-            save(self.directory / "verifier/vgb-evaluation.json", {"vgb_status": "scored",
-                "domain_result": {"status": "scored", "task_id": "one",
-                                  "scores": {"score": 1}}})
+            save(
+                self.directory / "verifier/vgb-evaluation.json",
+                {
+                    "vgb_status": "scored",
+                    "domain_result": {"status": "scored", "task_id": "one", "scores": {"score": 1}},
+                },
+            )
             result.finished_at = datetime.now(UTC)
             save(self.directory / "result.json", result.model_dump(mode="json"))
             await emit(TrialEvent.END)
@@ -366,7 +440,10 @@ def install_synthetic_trial(monkeypatch, calls):
 
 @pytest.mark.parametrize("interrupted", [False, True])
 def test_original_harbor_job_runs_only_remaining_tasks(
-    original, local_only, monkeypatch, interrupted,
+    original,
+    local_only,
+    monkeypatch,
+    interrupted,
 ):
     import asyncio
 
@@ -439,9 +516,16 @@ def test_projection_replays_deletion_and_incomplete_event_append(original):
     log.write_bytes(b'{"event":')
     stale = config.jobs_dir / config.job_name / "old-interrupted"
     save(root / "per-record/skills_off/stale.json", {"trial_name": stale.name})
-    (root / "events/resume.jsonl").write_text(json.dumps({
-        "event": "discard_invalid_interruption", "group": "skills_off",
-        "trial_dir": str(stale)}) + "\n")
+    (root / "events/resume.jsonl").write_text(
+        json.dumps(
+            {
+                "event": "discard_invalid_interruption",
+                "group": "skills_off",
+                "trial_dir": str(stale),
+            }
+        )
+        + "\n"
+    )
     synchronize(ctx)
     assert not (root / "per-record/skills_off/stale.json").exists()
     assert json.loads(log.read_text())["trial_id"] == str(result.id)
@@ -491,21 +575,33 @@ def test_score_failure_never_starts_pending_tasks(original, local_only, monkeypa
 
 
 @pytest.mark.parametrize("harness", ["openclaw", "hermes", "codex", "claude-code"])
-@pytest.mark.parametrize("provider,template", [
-    ("openai", "gpt"), ("anthropic", "claude"), ("qwen", "qwen"), ("deepseek", "deepseek"),
-])
+@pytest.mark.parametrize(
+    "provider,template",
+    [
+        ("openai", "gpt"),
+        ("anthropic", "claude"),
+        ("qwen", "qwen"),
+        ("deepseek", "deepseek"),
+    ],
+)
 def test_formal_configuration_matrix(original, harness, provider, template):
     root, _ = original
     protocol_path = root / "protocol.json"
     protocol = json.loads(protocol_path.read_text())
     protocol.update(harness=harness, provider=provider)
-    protocol["experiment"] = {"benchmark": {"cases": [
-        {"track": "property_calculation_basic", "task_ids": ["task-1"]},
-    ]}}
+    protocol["experiment"] = {
+        "benchmark": {
+            "cases": [
+                {"track": "property_calculation_basic", "task_ids": ["task-1"]},
+            ]
+        }
+    }
     save(protocol_path, protocol)
     config = (
-        root.parents[2] / "configs/experiments/property-calculation"
-        / harness / f"vgb-{template}.config.yaml"
+        root.parents[2]
+        / "configs/experiments/property-calculation"
+        / harness
+        / f"vgb-{template}.config.yaml"
     )
     config.parent.mkdir(parents=True)
     config.write_text("run: {}\n")
@@ -517,13 +613,15 @@ def test_formal_configuration_subset_is_inferred_from_frozen_tracks(original):
     workspace = root.parents[2]
     protocol_path = root / "protocol.json"
     protocol = json.loads(protocol_path.read_text())
-    protocol["experiment"] = {"benchmark": {"cases": [
-        {"track": "open_generation_rdkit", "task_ids": ["task-1"]},
-    ]}}
+    protocol["experiment"] = {
+        "benchmark": {
+            "cases": [
+                {"track": "open_generation_rdkit", "task_ids": ["task-1"]},
+            ]
+        }
+    }
     save(protocol_path, protocol)
-    config = (
-        workspace / "configs/experiments/open-generation/codex/vgb-deepseek.config.yaml"
-    )
+    config = workspace / "configs/experiments/open-generation/codex/vgb-deepseek.config.yaml"
     config.parent.mkdir(parents=True)
     config.write_text("run: {}\n")
     assert resolve_context(str(root)).config_path == config
@@ -580,9 +678,16 @@ def test_openclaw_stale_status_does_not_discard_completed_parent(tmp_path):
 
     save(tmp_path / "openclaw-status.json", {"state": "interrupted"})
     save(tmp_path / "openclaw-run.json", {"sessionId": "parent"})
-    rows = [{"type": "session", "id": "parent"},
-            {"message": {"role": "assistant", "stopReason": "end_turn",
-                         "content": [{"type": "text", "text": "42"}]}}]
+    rows = [
+        {"type": "session", "id": "parent"},
+        {
+            "message": {
+                "role": "assistant",
+                "stopReason": "end_turn",
+                "content": [{"type": "text", "text": "42"}],
+            }
+        },
+    ]
     path = tmp_path / "openclaw.session.jsonl"
     path.write_text("\n".join(json.dumps(r) for r in rows))
     assert final_answer(tmp_path, "openclaw").text == "42"
@@ -611,8 +716,10 @@ def test_scoring_respects_frozen_verifier_deadline(original, monkeypatch):
     with pytest.raises(TimeoutError):
         asyncio.run(scoring.score_interrupted(item, object()))
     assert directory.is_dir()
-    assert json.loads((directory / "result.json").read_text())["exception_info"][
-        "exception_type"] == "CancelledError"
+    assert (
+        json.loads((directory / "result.json").read_text())["exception_info"]["exception_type"]
+        == "CancelledError"
+    )
 
 
 def test_resume_resolves_only_exact_archived_lock(tmp_path, monkeypatch):
@@ -621,21 +728,23 @@ def test_resume_resolves_only_exact_archived_lock(tmp_path, monkeypatch):
 
     from harbor_agent_infra.resume import context
 
-    monkeypatch.setattr(context, 'PROJECT_ROOT', tmp_path)
+    monkeypatch.setattr(context, "PROJECT_ROOT", tmp_path)
     old = b'{"vgb":{"version":"0.10.0"}}'
     checksum = hashlib.sha256(old).hexdigest()
-    current = tmp_path / 'runtime-lock.json'
+    current = tmp_path / "runtime-lock.json"
     current.write_text('{"vgb":{"version":"1.0.0rc1"}}')
-    ctx = SimpleNamespace(manifest={'vgb_runtime': {
-        'lock_path': str(current), 'lock_sha256': checksum}}, absolute=lambda p: tmp_path / p)
-    with pytest.raises(ValueError, match='unavailable or has changed'):
+    ctx = SimpleNamespace(
+        manifest={"vgb_runtime": {"lock_path": str(current), "lock_sha256": checksum}},
+        absolute=lambda p: tmp_path / p,
+    )
+    with pytest.raises(ValueError, match="unavailable or has changed"):
         context.validate_runtime_lock(ctx)
-    archive = tmp_path / 'run-artifacts/runtime-locks' / (checksum + '.json')
+    archive = tmp_path / "run-artifacts/runtime-locks" / (checksum + ".json")
     archive.parent.mkdir(parents=True)
     archive.write_bytes(old)
     assert context.validate_runtime_lock(ctx) == archive
-    archive.write_text('tampered')
-    with pytest.raises(ValueError, match='unavailable or has changed'):
+    archive.write_text("tampered")
+    with pytest.raises(ValueError, match="unavailable or has changed"):
         context.validate_runtime_lock(ctx)
 
 
@@ -659,3 +768,31 @@ def test_unfinished_checkpoint_scoring_zero_closes_without_forged_trial_finish(o
     assert payload["results"][0]["vgb_domain_result"]["scores"]["score"] == 0
     assert path.read_bytes() == original_bytes
     assert json.loads(path.read_text())["finished_at"] is None
+
+
+def test_timeout_protocol_zero_is_effective_reward_in_resume_view(original):
+    from harbor.models.verifier.result import VerifierResult
+
+    from harbor_agent_infra.resume.context import resolve_context
+    from harbor_agent_infra.resume.io import read_object
+    from harbor_agent_infra.resume.projection import synchronize
+
+    root, _ = original
+    directory, result = add_trial(original, kind="AgentTimeoutError", finished=True)
+    result.verifier_result = VerifierResult(rewards={"vgb_score": 0.8, "reward": 0.8})
+    save(directory / "result.json", result.model_dump(mode="json"))
+    codex_answer(directory)
+    before = (directory / "result.json").read_bytes()
+    assert synchronize(resolve_context(str(root)))
+    payload = read_object(root / "results.json")
+    record = payload["results"][0]
+    assert record["vgb_domain_result"]["scoring_source"] == "protocol_zero"
+    assert record["vgb_domain_result"]["scores"]["score"] == 0.0
+    assert record["trial_result"]["verifier_result"]["rewards"]["vgb_score"] == 0.0
+    assert record["effective_reward_disposition"]["original_verifier_reward"]["vgb_score"] == 0.8
+    assert (
+        record["raw"]["source_harbor_trial_result"]["verifier_result"]["rewards"]["vgb_score"]
+        == 0.8
+    )
+    assert record["raw"]["harbor_trial_result"]["verifier_result"]["rewards"]["vgb_score"] == 0.8
+    assert (directory / "result.json").read_bytes() == before

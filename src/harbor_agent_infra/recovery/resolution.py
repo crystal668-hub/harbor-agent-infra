@@ -1,4 +1,4 @@
-"""Read-only protocol results, separate from native verifier rewards."""
+"""Protocol reward dispositions that preserve the original verifier evidence."""
 
 from __future__ import annotations
 
@@ -27,10 +27,33 @@ def zero_domain(task_name: str, reason: str, category: str = "capability") -> di
         "track": track,
         "task_id": task_id,
         "scores": {"score": 0.0},
+        "effective_reward": 0.0,
+        "reward": 0.0,
         "scoring_source": "protocol_zero",
         "reason": reason,
         "failure_category": category,
         "closed": True,
+    }
+
+
+def is_protocol_zero(domain: dict | None) -> bool:
+    source = str((domain or {}).get("scoring_source") or "")
+    return source == "protocol_zero" or source.endswith("_protocol_zero")
+
+
+def apply_effective_reward(trial: dict, domain: dict | None) -> tuple[dict, dict | None]:
+    """Set the selected representative reward while retaining original evidence separately."""
+    projected = json.loads(json.dumps(trial))
+    if not is_protocol_zero(domain):
+        return projected, None
+    original = (projected.get("verifier_result") or {}).get("rewards")
+    projected["verifier_result"] = {"rewards": {"vgb_score": 0.0, "reward": 0.0}}
+    return projected, {
+        "schema_version": "effective-reward-disposition.v1",
+        "trial_id": str(trial["id"]),
+        "score_source": "protocol_zero",
+        "effective_reward": 0.0,
+        "original_verifier_reward": original,
     }
 
 

@@ -22,7 +22,7 @@
 | failure_types / classifier / decision | 三值分类，阶段优先，未知/OOM/verifier待审；统一正常超时与预算处置 |
 | manifest / review / claims | 新人工审批数组、原生证据与预算绑定；加载和派发前上限固定2 |
 | ledger / control_state | 宿主机共享控制状态，事务文件锁和原子写，避免复制目录刷新同一批准或评分预算 |
-| resolution / scoring | 官方分数与协议零分分离；首次评分和两次修复分别记录；错误证据保留 |
+| resolution / scoring | 协议零分将选定代表和代表Job的有效 reward 固定为0；原生非0 verifier reward仅保存在原始证据；首次评分和两次修复分别记录 |
 | audit / native merge / resume / timeout-rerun | 接入同一判定、处置与评分证据；待审项不会自动重评或重跑Agent |
 | CLI | 新增 score-repair 和 recovery-migrate；正式实验拒绝自动批准 |
 | VgbVerifier | 记录实际评分调用证据，未改变模型/领域评分函数 |

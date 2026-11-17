@@ -59,12 +59,26 @@ def consolidate_jobs(stage: Path, output: Path, plan, records: list[dict]) -> di
                 source_config = slot.original_path.parent.parent / "config.json"
                 config_source = read_json(source_config)
             source_result = read_json(archived_source)
-            old_preinstalled = (slot.original_trial.get("config", {}).get("agent", {})
-                                .get("kwargs", {}).get("preinstalled") or {})
-            new_preinstalled = (source_result.get("config", {}).get("agent", {})
-                                .get("kwargs", {}).get("preinstalled") or {})
-            if (slot.selected and old_preinstalled.get("image") != new_preinstalled.get("image")
-                    and old_preinstalled and new_preinstalled):
+            old_preinstalled = (
+                slot.original_trial.get("config", {})
+                .get("agent", {})
+                .get("kwargs", {})
+                .get("preinstalled")
+                or {}
+            )
+            new_preinstalled = (
+                source_result.get("config", {})
+                .get("agent", {})
+                .get("kwargs", {})
+                .get("preinstalled")
+                or {}
+            )
+            if (
+                slot.selected
+                and old_preinstalled.get("image") != new_preinstalled.get("image")
+                and old_preinstalled
+                and new_preinstalled
+            ):
                 # The selected Trial must reference its own validated image-bearing task input.
                 from dirhash import dirhash
 
@@ -83,6 +97,15 @@ def consolidate_jobs(stage: Path, output: Path, plan, records: list[dict]) -> di
             shutil.copytree(archived_source.parent, trial_dir, symlinks=True)
             final_trial = final_job / trial_name
             native = copy.deepcopy(source_result)
+            domain = record.get("vgb_domain_result") or {}
+            reward_disposition = None
+            from harbor_agent_infra.recovery.resolution import (
+                apply_effective_reward,
+                is_protocol_zero,
+            )
+
+            if is_protocol_zero(domain):
+                native, reward_disposition = apply_effective_reward(native, domain)
             native["trial_name"] = trial_name
             native["trial_uri"] = final_trial.as_uri()
             native["config"]["trial_name"] = trial_name
@@ -93,6 +116,8 @@ def consolidate_jobs(stage: Path, output: Path, plan, records: list[dict]) -> di
                 native["task_id"]["path"] = native["config"]["task"]["path"]
             parsed = TrialResult.model_validate(native)
             write_json(trial_dir / "result.json", parsed.model_dump(mode="json"))
+            if reward_disposition:
+                write_json(trial_dir / "effective-reward-disposition.json", reward_disposition)
             write_json(trial_dir / "config.json", parsed.config.model_dump(mode="json"))
             lock_path = trial_dir / "lock.json"
             if lock_path.is_file():
@@ -112,6 +137,9 @@ def consolidate_jobs(stage: Path, output: Path, plan, records: list[dict]) -> di
                 or slot.original_path.parent.parent.name,
             }
             write_json(trial_dir / "merge-provenance.json", provenance)
+            if reward_disposition:
+                write_json(trial_dir / "effective-reward-disposition.json", reward_disposition)
+                record["effective_reward_disposition"] = reward_disposition
             record["attempts"] = rebase(record.get("attempts", []), archive_mapping)
             record["recovery_origin"]["original_trial_result_path"] = str(origin_path)
             record["recovery_origin"]["consolidated_job"] = name
