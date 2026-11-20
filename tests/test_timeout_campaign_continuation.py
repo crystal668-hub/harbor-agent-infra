@@ -34,3 +34,23 @@ def test_only_batch_trial_containers_block(tmp_path):
     names = ["property_calculation_basic__prop__abc__env-main-1",
              "property_calculation_advanced__p__other__env-main-1"]
     assert continuation.active_batch_containers(tmp_path, names) == [names[0]]
+
+
+def test_campaign_scan_covers_every_job(tmp_path):
+    first = tmp_path / "jobs" / "job-one" / "property_calculation_basic__prop__abc"
+    second = tmp_path / "jobs" / "job-two" / "property_calculation_advanced__p__xyz"
+    for trial in (first, second):
+        trial.mkdir(parents=True)
+        (trial / "config.json").write_text("{}")
+    names = ["property_calculation_advanced__p__xyz__env-main-1"]
+    assert continuation.active_campaign_containers(tmp_path, names) == names
+
+
+def test_process_command_treats_exited_pid_as_absent(monkeypatch):
+    from types import SimpleNamespace
+
+    def exited(*args, **kwargs):
+        return SimpleNamespace(returncode=1, stdout="", stderr="")
+
+    monkeypatch.setattr(continuation.subprocess, "run", exited)
+    assert continuation.process_command(12345) is None

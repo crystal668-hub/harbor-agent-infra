@@ -161,3 +161,11 @@ Docker GC清理和完整化学预检恢复后，用户明确要求重新派发�
 
 证据：[监测器启动记录](../../run-artifacts/audit/repeat3-timeout12h-restart-20261120/continuation-supervisor-launch.json)、
 [监测事件日志](../../run-artifacts/audit/repeat3-timeout12h-restart-20261120/continuation-events.jsonl)。
+
+随后确认旧执行器已因旧绝对实现路径`harness_runner.py`不存在而退出，当前Job停在3/7项完成；
+Advanced 018与Basic 029的Agent容器仍存活。Basic 029的Claude CLI已退出并写出完整最终答案，
+但旧Harbor父进程未生成Trial结果/Verifier评分；Advanced 018仍在计算。
+已重启续跑监测器，等待campaign所有容器内Agent/计算进程结束后，清除仅剩基础sleep的孤儿容器，
+再以新卷路径dry-run并派发pending项。中断checkpoint将由新dry-run分类，不会直接重复已完成结果。
+监测器本身有单实例锁；第二次进程检查异常后已修复并替换，当前PID见
+`continuation-supervisor-final2-launch.json`。修复后测试4项通过。

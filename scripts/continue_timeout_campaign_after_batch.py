@@ -13,7 +13,9 @@ from pathlib import Path
 
 def process_command(pid: int) -> str | None:
     result = subprocess.run(["ps", "-p", str(pid), "-o", "command="],
-                            capture_output=True, text=True, check=True)
+                            capture_output=True, text=True, check=False)
+    if result.returncode:
+        return None
     command = result.stdout.strip()
     return command or None
 
@@ -24,6 +26,29 @@ def active_batch_containers(job_dir: Path, names: list[str]) -> list[str]:
     return [name for name in names if any(
         name == trial or name.startswith(trial + "__") for trial in trial_names
     )]
+
+
+def active_campaign_containers(campaign_root: Path, names: list[str]) -> list[str]:
+    active = []
+    for job_dir in (campaign_root / "jobs").iterdir():
+        if job_dir.is_dir():
+            active.extend(active_batch_containers(job_dir, names))
+    return sorted(set(active))
+
+
+def active_agent_processes(container: str) -> list[str]:
+    result = subprocess.run(["docker", "exec", container, "ps", "-eo", "pid=,comm="],
+                            capture_output=True, text=True, timeout=15, check=True)
+    active = []
+    for line in result.stdout.splitlines():
+        fields = line.split(None, 1)
+        if len(fields) != 2:
+            continue
+        pid, command = int(fields[0]), fields[1].rsplit("/", 1)[-1]
+        if pid == 1 or command in {"sleep", "ps", "sh"}:
+            continue
+        active.append(line.strip())
+    return active
 
 
 def continuation_ready(*, executor_alive: bool, batch_finished: bool,
@@ -73,15 +98,37 @@ def main() -> int:
                               and bool(json.loads(job_result_path.read_text()).get("finished_at")))
             containers = subprocess.run(["docker", "ps", "--format", "{{.Names}}"],
                                         capture_output=True, text=True, timeout=20, check=True)
-            active = active_batch_containers(job_dir, containers.stdout.splitlines())
+            active = active_campaign_containers(manifest.parent, containers.stdout.splitlines())
+            workloads = {name: active_agent_processes(name) for name in active}
+            busy = {name: processes for name, processes in workloads.items() if processes}
+            # If the old executor died mid-batch, wait for orphaned Trial containers to exit,
+            # then let the campaign dry-run classify checkpoints before dispatching pending work.
+            if not alive and not busy:
+                break
             if continuation_ready(executor_alive=bool(alive), batch_finished=batch_finished,
-                                  active_containers=active):
+                                  active_containers=list(busy)):
                 break
             time.sleep(max(2, args.poll_seconds))
 
-        write_event(events, "current_batch_finished", finished_at=(
-            json.loads(job_result_path.read_text()).get("finished_at")),
-            dead_executor_pids=sorted(executor_pids))
+        # The previous Harbor process is gone. Agent files live in the host Trial dirs;
+        # remove only these now-idle orphan environments before retrying interruption checks.
+        idle_containers = subprocess.run(["docker", "ps", "--format", "{{.ID}} {{.Names}}"],
+                                         capture_output=True, text=True, timeout=20, check=True)
+        names = [line.split(None, 1)[1] for line in idle_containers.stdout.splitlines()
+                 if len(line.split(None, 1)) == 2]
+        idle = active_campaign_containers(manifest.parent, names)
+        for container in idle:
+            if active_agent_processes(container):
+                raise ValueError(f"Trial became active during orphan cleanup: {container}")
+        if idle:
+            ids = [line.split(None, 1)[0] for line in idle_containers.stdout.splitlines()
+                   if len(line.split(None, 1)) == 2 and line.split(None, 1)[1] in idle]
+            subprocess.run(["docker", "rm", "--force", *ids], check=True,
+                           capture_output=True, text=True, timeout=60)
+        write_event(events, "current_batch_quiescent", finished_at=(
+            json.loads(job_result_path.read_text()).get("finished_at")
+            if job_result_path.is_file() else None),
+            dead_executor_pids=sorted(executor_pids), idle_orphan_containers_removed=idle)
         preview = subprocess.run(
             ["uv", "run", "--locked", "--python", "3.12", "hai", "timeout-rerun",
              "run", str(manifest), "--dry-run"], cwd=workspace,
