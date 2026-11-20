@@ -148,3 +148,16 @@ Docker GC清理和完整化学预检恢复后，用户明确要求重新派发�
 原Advanced 018、Basic 002失败尝试继续保留在审计归档内，未重复9项已完成任务。
 [重新派发记录](../../run-artifacts/audit/repeat3-timeout12h-restart-20261120/redispatch-launch.json)
 及[运行日志](../../run-artifacts/audit/repeat3-timeout12h-restart-20261120/redispatch-execution.log)已保存。
+
+## 外置卷改名后的续跑监测（2026-11-21）
+
+续跑执行器仍以旧挂载名启动，当前卷名变化会使它在当前Job结束后读取下一Job前的旧manifest路径失效。
+`/Volumes`不允许普通用户创建兼容符号链接，且sudo需要交互凭据，因此不修改系统挂载点。
+新建`continue_timeout_campaign_after_batch.py`，等待当前Claude Code × Qwen Job、旧执行器及其容器全部结束，
+之后用当前真实卷路径运行只读dry-run，再启动同一campaign。它由单实例锁保护；预览未完成但没有可运行任务时拒绝派发。
+已在2026-11-21 00:31（上海）启动监测器PID 11623；当时旧Job仍运行，
+两项重派及全部活动任务现场保持原样。此监测器不会结束或重复派发当前Job；
+重启后的campaign继续以attempt-reset保留的9项哈希和已完成Trial为准，当前Job结束时再逐项对账。
+
+证据：[监测器启动记录](../../run-artifacts/audit/repeat3-timeout12h-restart-20261120/continuation-supervisor-launch.json)、
+[监测事件日志](../../run-artifacts/audit/repeat3-timeout12h-restart-20261120/continuation-events.jsonl)。
