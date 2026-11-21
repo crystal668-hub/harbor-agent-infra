@@ -216,3 +216,25 @@ OpenClaw Qwen2项依次执行，组内并发上限2、单项43200秒。
 维持并发上限2、43200秒预算、不修改模型或镜像。
 [批准记录](../../run-artifacts/audit/repeat3-hermes-qwen-a007-engineering-20261121/approval.json)、
 [接续队列记录](../../run-artifacts/audit/repeat3-hermes-qwen-a007-engineering-20261121/queue-start.json)。
+
+
+### 2026-11-21 23:03 Codex协议桥修复后重置与启动
+
+Hermes × Qwen A007第二次尝试已正常结束，官方得分0.8655；当前有效计分完成27项。
+用户明确授权归档Codex × Qwen十项前两次失败共20份Trial，将它们移出活动尝试链，
+保留审计证据和有效完成结果，然后重置为新一轮首次尝试并启动。
+
+原队列因误将verifier错误报告当作有效评分而在任何归档写入前停止；本次修复该检查，
+并保留此前A018/B002受控重置的归档链、Hermes A007的invalid-answer工程审批。
+只移除Codex目标slot的过时审批，其他未结状态保持不变。修复相关22项测试和静态检查通过。
+
+两个Codex旧Job完整移动到审计目录，20份原生结果与归档前SHA256逐一相等，
+源目录不存在；27项有效完成结果哈希均未变化。新的签名attempt-reset合并旧两项归档证据，
+Codex十项重新变为pending、next_ordinal=1，dry-run确认仅这十项可启动，
+另保留OpenClaw Qwen A012待审，不在本次重派范围。
+23:03（上海）执行器已启动，首批两个新Trial容器运行，预算43200秒、并发2。
+
+[重置后预览](../../run-artifacts/audit/repeat3-timeout12h-engineering-approvals-20261121/codex-reset-preview.json)、
+[新一轮启动记录](../../run-artifacts/audit/repeat3-timeout12h-engineering-approvals-20261121/codex-reset-launch.json)、
+[归档目录](../../run-artifacts/audit/repeat3-timeout12h-engineering-approvals-20261121/codex-qwen-repeat3-prior-attempts)、
+[执行日志](../../run-artifacts/audit/repeat3-timeout12h-engineering-approvals-20261121/codex-reset-execution.log)。

@@ -59,6 +59,21 @@ def append_event(path: Path, event: str, **data) -> None:
         )
 
 
+def require_unscored_failure(result_path: Path) -> dict:
+    """An error artifact is diagnostic evidence, not a successful official score."""
+    trial = json.loads(result_path.read_text())
+    artifact_path = result_path.parent / "verifier/vgb-evaluation.json"
+    artifact = json.loads(artifact_path.read_text()) if artifact_path.exists() else {}
+    if (
+        not trial.get("finished_at")
+        or not trial.get("exception_info")
+        or trial.get("verifier_result") is not None
+        or artifact.get("vgb_status") not in (None, "error")
+    ):
+        raise ValueError(f"Target attempt is not an unscored terminal failure: {result_path}")
+    return trial
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", required=True, type=Path)
@@ -136,16 +151,7 @@ def main() -> int:
             decision_attempts = []
             for attempt in attempts:
                 result_path = Path(attempt["path"]).resolve()
-                trial = json.loads(result_path.read_text())
-                if (
-                    not trial.get("finished_at")
-                    or not trial.get("exception_info")
-                    or trial.get("verifier_result") is not None
-                    or (result_path.parent / "verifier/vgb-evaluation.json").exists()
-                ):
-                    raise ValueError(
-                        f"Target attempt is not an unscored terminal failure: {result_path}"
-                    )
+                trial = require_unscored_failure(result_path)
                 job_dir = result_path.parents[1]
                 if not (job_dir / "timeout-dispatch.json").is_file():
                     raise ValueError(f"Target attempt has no campaign dispatch: {job_dir}")
@@ -178,13 +184,15 @@ def main() -> int:
         if not retained:
             raise ValueError("No completed campaign results were found to preserve")
 
-        archive_root = audit_dir
-        archive_batch = archive_root / "codex-qwen-repeat3-prior-attempts"
+        # The new certificate must cover archives from earlier reset generations too.
+        archive_root = root.parent.parent / "audit"
+        archive_batch = audit_dir / "codex-qwen-repeat3-prior-attempts"
         if archive_batch.exists():
             raise FileExistsError(archive_batch)
         archive_batch.mkdir()
         archive_rows = []
         target_tasks = {s["task_name"] for s in targets}
+        task_slots = {s["task_name"]: s["slot_id"] for s in targets}
         for job_dir in job_dirs.values():
             archived_job = archive_batch / job_dir.name
             if archived_job.exists():
@@ -195,6 +203,7 @@ def main() -> int:
                     raise ValueError(f"Unexpected task in target Codex batch: {trial_path}")
                 archive_rows.append(
                     {
+                        "slot_id": task_slots[trial["task_name"]],
                         "trial_id": trial["id"],
                         "source_result_path": str(trial_path.resolve()),
                         "archive_result_path": str(
@@ -209,6 +218,8 @@ def main() -> int:
             expected_trial_ids
         ):
             raise ValueError("Codex batch contents differ from the approved 20-attempt scope")
+        for name in ("active-review-decisions.json", "terminal-deferrals.json", "state.json"):
+            shutil.copy2(root / name, audit_dir / ("before-codex-reset-" + name))
         for job_dir in job_dirs.values():
             shutil.move(str(job_dir), archive_batch / job_dir.name)
 
@@ -228,7 +239,12 @@ def main() -> int:
         }
         retired["sha256"] = object_digest(retired)
         write_object(root / "terminal-deferrals.json", retired)
-        active_reviews = {"schema_version": "timeout-rerun-review.v1", "decisions": []}
+        # Reviews for other attempts (notably Hermes A007) remain part of their history.
+        review_path = root / "active-review-decisions.json"
+        active_reviews = json.loads(review_path.read_text())
+        active_reviews["decisions"] = [
+            d for d in active_reviews["decisions"] if d["slot_id"] not in reset_ids
+        ]
         write_object(root / "active-review-decisions.json", active_reviews)
         reset = {
             "schema_version": "timeout-attempt-reset.v1",
@@ -294,9 +310,9 @@ def main() -> int:
             check=True,
         )
         preview_data = json.loads(preview.stdout)
-        if preview_data.get("slots_to_start", 0) < args.count:
+        if preview_data.get("slots_to_start") != args.count:
             raise ValueError(
-                f"Expected at least {args.count} approved target slots; "
+                f"Expected exactly {args.count} approved target slots; "
                 f"got {preview_data.get('slots_to_start')}"
             )
         (audit_dir / "codex-reset-preview.json").write_text(
