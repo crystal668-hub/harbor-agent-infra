@@ -188,6 +188,12 @@ Basic032保留已清除现场的审计证据，不伪造活动尝试。dry-run�
 [人工批准及逐项检查](../../run-artifacts/audit/repeat3-timeout12h-engineering-approvals-20261121/approval-and-checks.json)、
 [下一轮预览](../../run-artifacts/audit/repeat3-timeout12h-engineering-approvals-20261121/preview.json)。
 
+Codex × Qwen人工批准的10项后续重派已排入`queue_approved_timeout_attempt_reset.py`监测队列，
+队列进程PID 51342等待当前Campaign执行器PID 17332及活动容器结束。之后会归档20个Codex失败尝试，
+保留先前Claude Code Advanced018/Basic002重置记录及当前所有有效完成项，再将10项置为新的ordinal 1；
+dry-run必须恰好显示这10项才启动。当前Hermes A007仍是待审中断，若到队列接续时仍未解决，
+门禁会停止而不会跳过或并行越过。
+
 
 ### 2026-11-21 10:58启动记录
 
