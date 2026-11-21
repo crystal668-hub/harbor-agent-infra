@@ -169,3 +169,21 @@ Advanced 018与Basic 029的Agent容器仍存活。Basic 029的Claude CLI已退�
 再以新卷路径dry-run并派发pending项。中断checkpoint将由新dry-run分类，不会直接重复已完成结果。
 监测器本身有单实例锁；第二次进程检查异常后已修复并替换，当前PID见
 `continuation-supervisor-final2-launch.json`。修复后测试4项通过。
+
+
+## 2026-11-21 工程恢复审批
+
+本轮当前25/38项计分完成，另13项按用户人工审批进入下一轮：
+
+| 组合 | 下一轮任务 | 数量 | 核验与尝试身份 |
+| --- | --- | ---: | --- |
+| Claude Code × Qwen | Basic032 | 1 | 已清除无效空结果并归档，campaign为pending，下一ordinal=1 |
+| Codex × Qwen | A006、A007、A011、A015、A016、A018、A019；B018、B029、B031 | 10 | 全部provider high-demand重复重连失败，未形成终答或评分；首次工程替代，下一ordinal=2 |
+| OpenClaw × Qwen | A012、A016 | 2 | 均为模型调用网络连接错误，无终答或评分；首次工程替代，下一ordinal=2 |
+
+12条失败对应的active-review-decisions工程批准已绑定实际Trial UUID、ordinal和结果SHA256；
+Basic032保留已清除现场的审计证据，不伪造活动尝试。dry-run确认25项completed保持不变、
+12项engineering_approved与1项pending，共13项可派发；当前不启动，等待用户执行指示。
+预算仍为43200秒、并发2、skills_off，模型、镜像和任务冻结条件不变。
+[人工批准及逐项检查](../../run-artifacts/audit/repeat3-timeout12h-engineering-approvals-20261121/approval-and-checks.json)、
+[下一轮预览](../../run-artifacts/audit/repeat3-timeout12h-engineering-approvals-20261121/preview.json)。
