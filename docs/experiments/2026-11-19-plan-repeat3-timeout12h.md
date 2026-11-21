@@ -197,3 +197,16 @@ Basic032保留已清除现场的审计证据，不伪造活动尝试。dry-run�
 OpenClaw Qwen2项依次执行，组内并发上限2、单项43200秒。
 [启动记录](../../run-artifacts/audit/repeat3-timeout12h-engineering-approvals-20261121/launch.json)
 及[运行日志](../../run-artifacts/audit/repeat3-timeout12h-engineering-approvals-20261121/execution.log)保存。
+
+
+### 2026-11-21 Hermes × Qwen A007追加工程重跑
+
+用户确认A007为工程错误并要求加入队列。核验首次加时Trial
+`ea1307cb-ecc9-4f81-bec0-960860ffa4c7`因provider连续5次stale无响应而中止；
+已评分0分文本仅为“Your request was not processed. Send it again if you still want me to carry it out.”，
+不是题目终答。active-review-decisions以invalid_answer绑定原答、原结果及官方评分产物哈希，
+批准首次工程替代ordinal2，原始评分与失败证据保留。
+当前13项执行器已固定work，追加队列监测器等待其退出后以同一campaign新路径预检并继续；
+维持并发上限2、43200秒预算、不修改模型或镜像。
+[批准记录](../../run-artifacts/audit/repeat3-hermes-qwen-a007-engineering-20261121/approval.json)、
+[接续队列记录](../../run-artifacts/audit/repeat3-hermes-qwen-a007-engineering-20261121/queue-start.json)。
