@@ -187,3 +187,13 @@ Basic032保留已清除现场的审计证据，不伪造活动尝试。dry-run�
 预算仍为43200秒、并发2、skills_off，模型、镜像和任务冻结条件不变。
 [人工批准及逐项检查](../../run-artifacts/audit/repeat3-timeout12h-engineering-approvals-20261121/approval-and-checks.json)、
 [下一轮预览](../../run-artifacts/audit/repeat3-timeout12h-engineering-approvals-20261121/preview.json)。
+
+
+### 2026-11-21 10:58启动记录
+
+用户明确“请立刻启动”后，重新dry-run核准25项completed、12项engineering_approved、
+1项pending，13项派发范围一致。独立后台执行器PID31507已running，
+首组Claude Code × Qwen Basic032新Trial容器启动；本组只有1项，后续Codex Qwen10项、
+OpenClaw Qwen2项依次执行，组内并发上限2、单项43200秒。
+[启动记录](../../run-artifacts/audit/repeat3-timeout12h-engineering-approvals-20261121/launch.json)
+及[运行日志](../../run-artifacts/audit/repeat3-timeout12h-engineering-approvals-20261121/execution.log)保存。
