@@ -238,3 +238,16 @@ Codex十项重新变为pending、next_ordinal=1，dry-run确认仅这十项可�
 [新一轮启动记录](../../run-artifacts/audit/repeat3-timeout12h-engineering-approvals-20261121/codex-reset-launch.json)、
 [归档目录](../../run-artifacts/audit/repeat3-timeout12h-engineering-approvals-20261121/codex-qwen-repeat3-prior-attempts)、
 [执行日志](../../run-artifacts/audit/repeat3-timeout12h-engineering-approvals-20261121/codex-reset-execution.log)。
+
+
+### 2026-11-21 OpenClaw × Qwen A012/A016最终裁定
+
+用户明确A012为工程失败、批准重跑；A016为能力失败计0、不批准重跑。
+A012最新Trial `3bfedb9d-c5d4-45f5-a2cb-357487d0bf1c`的DNS `EAI_AGAIN`失败
+已按结果SHA256登记ordinal2工程审核，下一次为ordinal3，即第二次且最后一次工程替代，
+预算仍43200秒、并发上限2、原任务和镜像不变。本次仅登记，未启动或设置自动接续。
+A016最新Trial `b4581684-2cbb-40d6-aa4d-55d9eea2bee4`以final_text_missing结束，
+无FINAL ANSWER的中间进度文本已由官方VGB评分为parse_error零分；用户最终接受能力零分，
+现有官方评分文件及执行异常保持原样，不补写伪造答案，不再恢复。
+当前Codex十项执行队列不受影响；本次未重跑Agent或Verifier。
+[人工裁定与核验](../../run-artifacts/audit/repeat3-openclaw-qwen-a012-a016-final-ruling-20261121/rulings-and-verification.json)。
