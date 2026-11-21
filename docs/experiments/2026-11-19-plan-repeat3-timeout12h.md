@@ -251,3 +251,17 @@ A016最新Trial `b4581684-2cbb-40d6-aa4d-55d9eea2bee4`以final_text_missing结�
 现有官方评分文件及执行异常保持原样，不补写伪造答案，不再恢复。
 当前Codex十项执行队列不受影响；本次未重跑Agent或Verifier。
 [人工裁定与核验](../../run-artifacts/audit/repeat3-openclaw-qwen-a012-a016-final-ruling-20261121/rulings-and-verification.json)。
+
+
+### 2026-11-21 23:24 A012后续等待队列
+
+按用户要求，为OpenClaw × Qwen Advanced012启动等待脚本
+`scripts/wait_timeout_slot_after_executor.py`，PID61487。它等待当前Codex新一轮
+执行器PID39888及其子进程退出，核验该轮10项Trial均有终态、campaign无活动容器，
+随后调用同一manifest的dry-run；必须只有A012是可派发项且next_ordinal=3时才启动。
+Codex终态失败待审不自动获批，也不会被此等待脚本重跑。A016已按能力零分结案，不派发。
+A012仍使用43200秒预算、原冻结模型/镜像，ordinal3为最后一次工程替代。
+等待器使用单实例锁，若A012已结案则退出，不重复执行；预检失败保存blocked事件并停止。
+脚本6项门禁测试及静态检查通过，已核实等待器存活、事件为waiting，未启动A012。
+[等待器启动记录](../../run-artifacts/audit/repeat3-openclaw-qwen-a012-waiter-20261121/waiter-launch.json)、
+[状态事件](../../run-artifacts/audit/repeat3-openclaw-qwen-a012-waiter-20261121/events.jsonl)。
