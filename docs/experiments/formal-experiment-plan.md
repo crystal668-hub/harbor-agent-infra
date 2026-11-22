@@ -2,7 +2,7 @@
 **制定日期**：2026-10-14
 **文档类型**：实验方案与协议（持续维护）
 **配置核对日期**：2026-11-12（Asia/Shanghai）
-**状态**：性质计算三轮正式2h矩阵及已批准加时视图已验收；开放生成repeat1首组已验收。成绩、消耗及来源见[结果台账](formal-experiment-results.md)。
+**状态**：性质计算三轮正式2h矩阵及已批准加时视图已验收；开放生成repeat1首组已验收、第二组进行中。成绩、消耗及来源见[结果台账](formal-experiment-results.md)。
 **初稿 Git 基线**：74e2b2e；后续条件变更在对应章节注明，不将初稿基线视为当前部署。
 
 维护规则：参数变化须在原章节记录日期、旧值/新值、证据及适用范围；历史运行仍使用其冻结条件。
@@ -86,7 +86,7 @@ property_calculation_advanced_019_azulene_internal_conversion_rate
 ```
 Basic 51题完整清单由锁定包生成到 `configs/experiments/property-calculation/`，不另维护手写列表。
 
-### 3.2 开放生成（repeat1首组已验收）
+### 3.2 开放生成（repeat1首组已验收、第二组运行中）
 
 2026-10-30 从预留阶段改为正式计划，使用同一 RC 包：
 - `open_generation_rdkit`：10题（旧14题删除4题，9个保留ID改名）。
