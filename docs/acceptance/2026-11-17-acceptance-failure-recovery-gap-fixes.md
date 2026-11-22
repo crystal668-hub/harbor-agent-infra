@@ -4,8 +4,8 @@
 
 分支：`codex/failure-classification-recovery-rules`
 
-状态：主体补修已提交，既有离线回归通过；2026-11-22 独立复审发现后续流程缺口，
-暂未通过合并验收，详见[独立复审意见](../audit/2026-11-22-audit-failure-recovery-independent-review.md)。
+状态：保留主体补修阶段的历史测试结果。2026-11-22 独立复审缺口随后已完成 TDD 修复，
+最终验收见[修复与整合验收](2026-11-22-acceptance-failure-recovery-tdd.md)。尚未合入 main。
 
 ## 修复结果
 
