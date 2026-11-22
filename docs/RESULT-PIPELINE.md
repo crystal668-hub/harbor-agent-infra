@@ -1,23 +1,28 @@
 # 正式结果统计流水线
 
-`scripts/result_pipeline.py` 只读统计已验收的 Property Calculation 2h 正式轮，
+`scripts/result_pipeline.py` 只读统计已验收的 Property Calculation 2h 正式轮或12h补跑合并视图，
 输出 Advanced、Basic 两个 track 的得分、token、Agent 执行时间三张 Markdown 表。
 它不启动实验、不重新评分、不选择恢复 attempt，也不修改验收源。
-当前只接受 `baseline-2h`；12h 视图须等补跑全部验收后另行准备统计入口。
+支持 `baseline-2h`（7200秒）和 `amended-12h`（43200秒）。
+12h视图是未替换的2h代表与获选补跑代表的合并，不是全部任务统一重跑12h。
+两种视图独立计算，补跑不新增repeat，不累计被替代尝试的消耗。
 
-本机 [2026-11-20 最终报告](../run-artifacts/analysis/property-calculation-2h-final-20261120/results/REPORT.md)
-保留三张表、逐题均值、逐 Trial 指标、缺失项和可重建证据；成绩数据不纳入版本控制。
+本机 [2h/12h对比报告](../run-artifacts/analysis/property-calculation-2h-final-20261120/results/REPORT.md)
+于2026-11-22补充三次repeat的12h最终结果，保留三张同表对比表和六页同页对比HTML；
+逐题均值、逐Trial指标、缺失项和冻结输入按视图保留。成绩数据不纳入版本控制。
 
 ## 输入与执行
 
 输入为 `result-pipeline-input.v1` JSON 清单。已审核的本机实例：
-[2026-11-20 输入](../run-artifacts/analysis/property-calculation-2h-final-20261120/input-manifest.json)。
+[2h原输入](../run-artifacts/analysis/property-calculation-2h-final-20261120/input-manifest.json)、
+[12h已验收输入](../run-artifacts/analysis/property-calculation-2h-final-20261120/results/amended-12h/input-manifest.json)。
 复用时复制清单到新的本地产物目录，明确审核本次来源及验收范围，再冻结输入哈希。
 不要将未验收选择仅通过修改 `acceptance.status` 纳入最终结果。
 
 清单包含：
 
-- `view=baseline-2h`、`agent_budget_seconds=7200`、`benchmark_version`、`report_date`。
+- `view`及对应的`agent_budget_seconds`：`baseline-2h`/7200或`amended-12h`/43200；
+  另含`benchmark_version`、`report_date`。
 - `acceptance.status=accepted` 及非空 `acceptance.evidence`；验收记录使用 `{path, sha256}`。
   这是已有人类验收的输入声明，脚本核验引用及哈希，不替代实验验收。
 - `runtime_lock`、`inventory`：同样采用 `{path, sha256}`，inventory 必须匹配锁定的
@@ -27,6 +32,7 @@
 - `repeats`：每项包含 `repeat`、`selection: {path, sha256}`、
   `sources: [{path, sha256}, ...]`；source 指向最终快照的 `results.json`。
   每个 repeat 恰好选择每个组合的一个已验收快照，恢复和原轮不能重复选入。
+  selection的`view`必须匹配`repeatN-2h`或`repeatN-12h`。
 - 可选 `path_mappings: [[旧目录, 新目录], ...]`：只读迁移选择清单内的快照路径；
   新目录可相对 `--workspace`。其他相对输入路径也相对 `--workspace`，默认当前目录。
 - 可选 `notes`：本次报告的已确认历史边界、缺失说明等。
@@ -43,6 +49,9 @@ uv run --locked --python 3.12 python scripts/result_pipeline.py \
 可在上述命令前加 `env PYTHONPATH=src`，并在 `uv run` 参数中加 `--no-sync`，
 使用已有环境；这不表示已重新安装或验证所有锁定依赖。
 
+12h调用方式相同，将输入换为上面的12h已验收清单，输出指向新的目录。
+冻结证据建议保存不可变副本；后续手册或运行锁变化不能通过直接修改旧哈希绕过验证。
+
 ## 门禁与计算顺序
 
 首先验证所有输入哈希、选择清单与冻结来源一致、benchmark 版本和视图一致。
@@ -50,6 +59,11 @@ uv run --locked --python 3.12 python scripts/result_pipeline.py \
 final attempt 身份一致、Trial 已结束、`skills_off`、repeat 索引正确且得分完整有效。
 任何门禁失败均终止计算；缺少得分不允许按可用次数平均。
 验收状态来自输入记录，不把“有分数”自动当作实验已验收。
+
+原生12h快照可能仍声明`benchmark_identity.view=native`，因此必须同时存在
+`timeout_amendment.v1`，其policy的repeat、skills_off、7200→43200秒预算须一致，
+`deferred_slots`须为空。历史RC投影直接声明`amended-12h`。
+2h入口拒绝任何含`timeout_amendment`的快照，防止两种视图混入。
 
 已批准的 `baseline_score_dispositions` 沿用现有 `scoring_records`，验证其绑定的
 Trial 身份与原记录哈希后保留人工零分；原始记录和异常保持不变。
@@ -93,4 +107,5 @@ uv run --locked --python 3.12 python -m ruff check \
 ```
 
 测试覆盖任务完整性、跨 repeat 身份、人工零分哈希、缺失值的两阶段平均、
-Agent 时钟与生命周期区分、输入篡改及路径迁移，不调用 provider 或 Docker。
+Agent 时钟与生命周期区分、输入篡改、路径迁移、两视图隔离及12h未完成/错误预算拒绝，
+不调用 provider 或 Docker。

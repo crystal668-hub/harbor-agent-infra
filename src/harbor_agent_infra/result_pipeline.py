@@ -15,6 +15,10 @@ from statistics import fmean
 from harbor_agent_infra.timeout_rerun.dispositions import scoring_records
 
 METRICS = ("score", "tokens", "agent_seconds")
+VIEWS = {
+    "baseline-2h": (7200, "2h", "2h 正式轮"),
+    "amended-12h": (43200, "12h", "12h 补跑合并视图"),
+}
 
 
 def digest(path: Path) -> str:
@@ -94,6 +98,28 @@ def summarize(tasks: list[dict], observations: list[dict]) -> list[dict]:
     return result
 
 
+def validate_snapshot_view(payload: dict, view: str, repeat: int) -> None:
+    """Native amendments retain view=native; require their frozen policy as evidence."""
+    declared = payload["benchmark_identity"]["view"]
+    amendment = payload.get("timeout_amendment")
+    if view == "baseline-2h":
+        if declared not in ("native", view) or amendment is not None:
+            raise ValueError("Wrong benchmark/view: amended snapshot in baseline-2h")
+        return
+    if declared == "amended-12h" and amendment is None:
+        # Legacy RC identity projections explicitly declare the amended view.
+        return
+    if declared not in ("native", "amended-12h") or not isinstance(amendment, dict):
+        raise ValueError("Wrong benchmark/view: missing 12h amendment")
+    policy = amendment.get("policy") or {}
+    expected = {"repeat": repeat, "group": "skills_off", "source_timeout_sec": 7200,
+                "agent_timeout_sec": 43200}
+    if (amendment.get("schema_version") != "timeout-amendment.v1"
+            or any(policy.get(key) != value for key, value in expected.items())
+            or amendment.get("deferred_slots") != []):
+        raise ValueError("Wrong benchmark/view: incomplete or conflicting 12h amendment")
+
+
 def collect(manifest: dict, workspace: Path) -> tuple[list[dict], dict]:
     """The manifest pins reviewed sources; this is not a new experiment acceptance."""
     def bound(spec: dict) -> Path:
@@ -104,8 +130,9 @@ def collect(manifest: dict, workspace: Path) -> tuple[list[dict], dict]:
 
     if manifest["schema_version"] != "result-pipeline-input.v1":
         raise ValueError("Unknown pipeline input schema")
-    if manifest["view"] != "baseline-2h" or manifest["agent_budget_seconds"] != 7200:
-        raise ValueError("This pipeline requires the accepted baseline-2h view")
+    view = manifest["view"]
+    if view not in VIEWS or manifest["agent_budget_seconds"] != VIEWS[view][0]:
+        raise ValueError("Expected baseline-2h/7200 or amended-12h/43200")
     acceptance = manifest["acceptance"]
     if acceptance["status"] != "accepted" or not acceptance["evidence"]:
         raise ValueError("Reviewed acceptance evidence is required")
@@ -141,7 +168,7 @@ def collect(manifest: dict, workspace: Path) -> tuple[list[dict], dict]:
         number = repeat["repeat"]
         selection_path = bound(repeat["selection"])
         selection = read(selection_path)
-        if selection["view"] != f"repeat{number}-2h":
+        if selection["view"] != f"repeat{number}-{VIEWS[view][1]}":
             raise ValueError("Wrong repeat/view in selection")
         selected = [relocate(p).resolve() for p in selection["snapshots"]]
         pinned = [(workspace / s["path"]).resolve().parent for s in repeat["sources"]]
@@ -155,9 +182,9 @@ def collect(manifest: dict, workspace: Path) -> tuple[list[dict], dict]:
             payload = read(path)
             identity = payload["benchmark_identity"]
             if (identity["version"] != manifest["benchmark_version"]
-                    or identity["subset"] != "property-calculation"
-                    or identity["view"] not in ("native", "baseline-2h")):
+                    or identity["subset"] != "property-calculation"):
                 raise ValueError(f"Wrong benchmark/view: {path}")
+            validate_snapshot_view(payload, view, number)
             rows = scoring_records(payload)
             task_set, combination = set(), None
             for row in rows:
@@ -216,11 +243,15 @@ def collect(manifest: dict, workspace: Path) -> tuple[list[dict], dict]:
 
 
 def markdown(summary: list[dict], checks: dict, manifest: dict) -> str:
+    view = manifest["view"]
     lines = [
-        "# Property Calculation：2h 正式轮最终结果", "",
+        f"# Property Calculation：{VIEWS[view][2]}最终结果", "",
         f"日期：{manifest['report_date']}（Asia/Shanghai）  ",
         "类型：analysis  ",
-        "状态：已验收代表的离线统计完成；12h 补跑视图未纳入。", "",
+        "状态：已验收代表的离线统计完成。", "",
+        ("范围：2h 正式轮；未纳入12h补跑。" if view == "baseline-2h" else
+         "范围：原2h代表与获选12h补跑代表合并；补跑不新增repeat，"
+         "不是所有任务统一重跑12h。只统计最终代表，不累加被替代尝试。"), "",
         "每个 repeat 覆盖：" + "；".join(
             f"Repeat{r['repeat']} {r['accepted_slots']}/{r['expected_slots']} slots，"
             f"{r['combinations']} 组合" for r in checks["repeats"]

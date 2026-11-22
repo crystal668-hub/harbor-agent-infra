@@ -198,3 +198,63 @@ def test_zero_usage_cache_and_missing_invalid_time():
                           "finished_at": "2026-11-20T01:00:00Z"}) == (None, "missing_agent_clock")
     assert agent_seconds({"agent_execution": {"started_at": "bad", "finished_at": "bad"}}) == (
         None, "invalid_agent_clock")
+
+
+def amend_inputs(inputs):
+    inputs.update(view="amended-12h", agent_budget_seconds=43200)
+    for index, repeat in enumerate(inputs["repeats"]):
+        path = Path(repeat["selection"]["path"])
+        selection = json.loads(path.read_text())
+        selection["view"] = f"repeat{repeat['repeat']}-12h"
+        repeat["selection"].update(save(path, selection))
+
+        def amend(payload):
+            if index == 0:
+                payload["benchmark_identity"]["view"] = "amended-12h"
+            else:
+                payload["timeout_amendment"] = {
+                    "schema_version": "timeout-amendment.v1", "deferred_slots": [],
+                    "policy": {"repeat": repeat["repeat"], "group": "skills_off",
+                               "agent_timeout_sec": 43200, "source_timeout_sec": 7200},
+                }
+        change_source(inputs, index, amend)
+
+
+def test_12h_projection_and_native_amendments(inputs, tmp_path):
+    amend_inputs(inputs)
+    # A missing metric excludes only that observation, not the scored task.
+    change_source(inputs, 0, lambda p: p["results"][0]["trial_result"].update(
+        agent_execution=None, agent_result=None))
+    path = tmp_path / "amended.json"
+    save(path, inputs)
+    output = tmp_path / "12h"
+    checks = run(path, tmp_path, output)
+    assert checks["unique_tasks_across_repeats"] == 2
+    assert checks["repeats"][0]["token_observations"] == 1
+    assert checks["repeats"][0]["agent_time_observations"] == 1
+    report = (output / "REPORT.md").read_text()
+    assert "12h 补跑合并视图" in report and "不是所有任务统一重跑12h" in report
+    summary = json.loads((output / "summary.json").read_text())
+    assert summary[0]["tokens"] == 100 and summary[0]["tokens_observations"] == 2
+    assert summary[0]["score_observations"] == 3
+
+
+@pytest.mark.parametrize("mutation", [
+    lambda p: p.pop("timeout_amendment"),
+    lambda p: p["timeout_amendment"].update(deferred_slots=["pending"]),
+    lambda p: p["timeout_amendment"]["policy"].update(agent_timeout_sec=7200),
+    lambda p: p["timeout_amendment"]["policy"].update(repeat=3),
+    lambda p: p["timeout_amendment"]["policy"].update(group="skills_on"),
+    lambda p: p["benchmark_identity"].update(view="baseline-2h"),
+])
+def test_12h_rejects_wrong_or_pending_amendments(inputs, tmp_path, mutation):
+    amend_inputs(inputs)
+    change_source(inputs, 1, mutation)
+    with pytest.raises(ValueError, match="Wrong benchmark/view"):
+        collect(inputs, tmp_path)
+
+
+def test_baseline_rejects_native_amendment_even_with_baseline_selection(inputs, tmp_path):
+    change_source(inputs, 1, lambda p: p.update(timeout_amendment={"policy": {}}))
+    with pytest.raises(ValueError, match="amended snapshot in baseline"):
+        collect(inputs, tmp_path)
