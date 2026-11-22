@@ -37,9 +37,9 @@ def native(tmp_path, monkeypatch):
     # This executable only reads synthetic local data; it cannot call a provider.
     cli = tmp_path / "hermes-cli" / "hermes"
     cli.parent.mkdir()
-    cli.write_text(
-        f"#!{sys.executable}\n"
-        + """
+    script = cli.with_suffix(".py")
+    script.write_text(
+        """
 import json, os, sqlite3, sys, time
 from pathlib import Path
 args = sys.argv[1:]
@@ -61,6 +61,10 @@ record = {"id": "wrong-session" if mode == "wrong" else sid,
 path = Path(args[2])
 path.write_text("broken json" if mode == "malformed" else json.dumps(record) + "\\n")
 """
+    )
+    cli.write_text(
+        "#!/bin/sh\n"
+        f'exec {shlex.quote(sys.executable)} {shlex.quote(str(script))} "$@"\n'
     )
     cli.chmod(0o755)
     monkeypatch.setenv("PATH", str(cli.parent) + os.pathsep + os.environ["PATH"])
@@ -218,3 +222,19 @@ def test_export_budget_is_longer_than_original_short_limit():
 
     assert EXPORT_TIMEOUT_SEC == 30
     assert COLLECT_BUDGET_SEC == 90
+
+
+def test_fixture_export_handles_python_path_with_spaces(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    executable = tmp_path / "python path with spaces" / "python"
+    executable.parent.mkdir()
+    executable.symlink_to(Path(sys.executable))
+    monkeypatch.setattr(sys, "executable", str(executable))
+    fixture = native.__wrapped__(tmp_path, monkeypatch)
+    home, logs, db = next(fixture)
+    try:
+        add_session(db)
+        assert collect(home, logs, None)["status"] == "exported"
+    finally:
+        fixture.close()
