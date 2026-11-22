@@ -421,3 +421,63 @@ def test_effective_reward_evidence_survives_second_merge(tmp_path, mode):
     assert row["effective_reward"] == score
     assert row["effective_reward_disposition"]["original_verifier_reward"] is None
     assert read_object(second / "runtime-manifest.json")["status"] == "completed"
+
+
+def test_successful_agent_replacement_remains_closed_after_remerge(tmp_path):
+    source, recovery = fixture_run(tmp_path, harness="codex", count=1)
+    first, second = tmp_path / "first", tmp_path / "second"
+    ResultMerger(source, [recovery], first).merge()
+    ResultMerger(first, [], second).merge()
+    initial = read_object(first / "results.json")["results"][0]
+    row = read_object(second / "results.json")["results"][0]
+    assert row["final_attempt"]["trial_id"] == initial["final_attempt"]["trial_id"]
+    assert row["execution_validity"] == "valid"
+    assert row["protocol_completion_status"] == "completed"
+    assert read_object(second / "runtime-manifest.json")["status"] == "completed"
+
+
+def test_engineering_budget_zero_stays_closed_across_merges(tmp_path):
+    source, first = fixture_run(tmp_path, harness="codex", count=1)
+    path = next(first.glob("jobs/*/*/result.json"))
+    trial = read_object(path)
+    trial.update(
+        exception_info={
+            "exception_type": "NetworkConnectionError",
+            "exception_message": "failed",
+            "exception_traceback": "fixture",
+            "occurred_at": trial["finished_at"],
+        },
+        verifier_result=None,
+        agent_execution=None,
+    )
+    write_object(path, trial)
+    write_object(path.parent / "verifier/vgb-evaluation.json", {"vgb_status": "error"})
+    second = first.with_name(first.name.replace("batch1", "batch2"))
+    shutil.copytree(first, second)
+    path2 = next(second.glob("jobs/*/*/result.json"))
+    trial2 = read_object(path2)
+    trial2["id"] = str(uuid4())
+    write_object(path2, trial2)
+    meta_path = path2.parent.parent / "recovery-metadata.json"
+    meta = read_object(meta_path)
+    meta.update(substitution_count=1, substitution_attempt=2)
+    write_object(meta_path, meta)
+    manifest_path = second / "recovery-manifest.json"
+    manifest = read_object(manifest_path)
+    manifest["slots"][0]["substitution_count"] = 1
+    write_object(manifest_path, manifest)
+    before = path2.read_bytes()
+    output, repeated = tmp_path / "closed", tmp_path / "repeated"
+    ResultMerger(source, [first, second], output).merge()
+    for selected in [output, repeated]:
+        if selected == repeated:
+            ResultMerger(output, [], repeated).merge()
+        row = read_object(selected / "results.json")["results"][0]
+        assert row["vgb_domain_result"]["failure_category"] == "engineering"
+        assert row["trial_result"]["exception_info"]["exception_type"] == "NetworkConnectionError"
+        assert row["effective_reward"] == 0
+        assert row["protocol_completion_status"] == "completed"
+        manifest = read_object(selected / "runtime-manifest.json")
+        assert manifest["status"] == "completed" and manifest["partial_run"] is False
+        assert manifest["group_summary"]["skills_off"]["errors"] == 1
+    assert path2.read_bytes() == before

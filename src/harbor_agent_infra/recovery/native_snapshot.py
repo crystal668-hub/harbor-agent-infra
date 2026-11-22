@@ -194,6 +194,9 @@ def publish_native_snapshot(plan: NativeMergePlan, output: Path) -> dict:
             old_path = str(slot.record.get("trial_result_path") or "")
             if "/jobs/" in old_path:
                 mappings.append((old_path.split("/jobs/", 1)[0], str(output)))
+        from harbor_agent_infra.recovery.native_plan import trial_index
+
+        representatives = trial_index(plan.original)
         records: list[dict[str, Any]] = []
         new_events: list[dict[str, Any]] = []
         for slot in plan.slots:
@@ -237,8 +240,14 @@ def publish_native_snapshot(plan: NativeMergePlan, output: Path) -> dict:
                 latest = max(slot.candidates, key=lambda candidate: candidate.ordinal)
                 base = projections[latest.trial["id"]]
             else:
-                # Include an existing score even for a valid original timeout.
-                validity, domain = assessment(slot.original_path, slot.original_trial)
+                # Revalidate the current representative, not its retired recovery origin.
+                representative_id = (slot.record.get("final_attempt") or {}).get("trial_id") or (
+                    slot.record.get("trial_result") or {}
+                ).get("id") or slot.original_trial["id"]
+                if representative_id not in representatives:
+                    raise ValueError("Current representative Trial is unavailable")
+                representative_path, representative = representatives[representative_id]
+                validity, domain = assessment(representative_path, representative)
                 if domain:
                     base.update(scored=True, evaluable=True, vgb_domain_result=domain)
                 base["execution_validity"] = validity

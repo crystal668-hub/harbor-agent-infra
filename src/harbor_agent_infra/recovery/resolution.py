@@ -102,7 +102,8 @@ def record_is_closed(record: dict) -> bool:
         or type(score) not in (int, float)
         or not math.isfinite(score)
         or record.get("evaluation_error")
-        or record.get("execution_validity") in {"review", "scoring_pending", "engineering"}
+        or record.get("execution_validity") in {"review", "scoring_pending"}
+        or (record.get("execution_validity") == "engineering" and not is_protocol_zero(domain))
         or record.get("merge_action") in {"review", "scoring_pending", "unrecovered"}
     ):
         return False
@@ -179,12 +180,25 @@ def protocol_domain(path: Path, trial: dict) -> dict | None:
             if not state.exhausted:
                 raise ValueError("Protocol zero requires two verified failed scoring repairs")
             return domain
+        if decision.get("reason") == "engineering_replacement_budget_exhausted" and decision.get(
+            "budget"
+        ) != {"kind": "engineering", "used": 2, "limit": 2}:
+            raise ValueError("Engineering zero requires verified exhausted budget")
         return zero_domain(trial["task_name"], decision["reason"], decision["category"])
     return domain
 
 
-def write_zero(path: Path, *, reason: str, category: str) -> dict:
-    trial = json.loads(path.read_text())
+def write_zero(
+    path: Path,
+    *,
+    reason: str,
+    category: str,
+    engineering_used: int | None = None,
+) -> dict:
+    projected = json.loads(path.read_text())
+    trial = source_trial_evidence(path, projected)
+    if reason == "engineering_replacement_budget_exhausted" and engineering_used != 2:
+        raise ValueError("Engineering zero requires verified exhausted budget")
     if reason == "scoring_repair_budget_exhausted":
         resolved = protocol_domain(path, trial)
         if not resolved or resolved.get("reason") != reason:
@@ -200,10 +214,12 @@ def write_zero(path: Path, *, reason: str, category: str) -> dict:
         "score": 0.0,
         "score_source": "protocol_zero",
     }
+    if reason == "engineering_replacement_budget_exhausted":
+        decision["budget"] = {"kind": "engineering", "used": engineering_used, "limit": 2}
     ledger_path = path.parent / "attempt-ledger.json"
     if ledger_path.is_file():
         decision["ledger_sha256"] = file_digest(ledger_path)
     from harbor_agent_infra.resume.io import write_object
 
     write_object(path.parent / "protocol-zero.json", decision)
-    return protocol_domain(path, trial)
+    return protocol_domain(path, projected)

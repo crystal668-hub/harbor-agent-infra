@@ -116,6 +116,13 @@ def consolidate_jobs(stage: Path, output: Path, plan, records: list[dict]) -> di
             write_json(trial_dir / "result.json", parsed.model_dump(mode="json"))
             if reward_disposition:
                 write_json(trial_dir / "effective-reward-disposition.json", reward_disposition)
+            if domain.get("reason") == "engineering_replacement_budget_exhausted":
+                from harbor_agent_infra.recovery.resolution import write_zero
+
+                write_zero(
+                    trial_dir / "result.json", reason=domain["reason"], category="engineering",
+                    engineering_used=slot.substitution_count,
+                )
             write_json(trial_dir / "config.json", parsed.config.model_dump(mode="json"))
             lock_path = trial_dir / "lock.json"
             if lock_path.is_file():

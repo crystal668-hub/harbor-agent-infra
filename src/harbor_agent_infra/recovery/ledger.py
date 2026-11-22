@@ -149,15 +149,20 @@ def attempts(path: Path, kind: str) -> list[dict]:
 
 
 def scoring_identity(trial: dict, answer: str) -> dict:
+    from harbor.models.trial.config import VerifierConfig
+
     config = trial.get("config") or {}
+    # Native model serialization fills defaults during snapshot projection; hash semantics.
+    verifier = VerifierConfig.model_validate(config.get("verifier") or {}).model_dump(mode="json")
     return {
         "trial_id": str(trial["id"]),
         "task_name": trial["task_name"],
         "answer_sha256": digest(answer),
         "verifier_sha256": digest(
             {
-                k: config.get(k)
-                for k in ("verifier", "timeout_multiplier", "verifier_timeout_multiplier")
+                "verifier": verifier,
+                "timeout_multiplier": config.get("timeout_multiplier", 1.0),
+                "verifier_timeout_multiplier": config.get("verifier_timeout_multiplier"),
             }
         ),
         "task_checksum": trial.get("task_checksum"),
