@@ -30,31 +30,22 @@ Claude Advanced 006、011及Qwen Advanced 012保留正常超时协议零分，�
 
 ## 启动与控制
 
-可复用脚本：[run_recovery_sequence.py](../../scripts/run_recovery_sequence.py)。
-本轮机器清单：[sequence-plan.json](../../run-artifacts/audit/openclaw-repeat3-recovery-sequence-20261119/sequence-plan.json)。
+2026-11-22 退役更新：本轮已结案，专用串行编排脚本及其专属测试已按用户批准移除，
+原预检和执行命令不再提供。后续恢复按[恢复手册](../RECOVERY-SYSTEM-GUIDE.md)逐批审核，
+使用 `hai recover --dry-run` 预检，再在明确授权后执行；不再提供自动串行编排。
+此次退役不改变历史批准、冻结配置、运行结果或验收结论。
+
+历史机器清单：[sequence-plan.json](../../run-artifacts/audit/openclaw-repeat3-recovery-sequence-20261119/sequence-plan.json)。
 清单绑定四份审核manifest、人工授权文件和本机YAML的SHA256及11个原Trial UUID。
 批次输出分别为`run-artifacts/formal/openclaw-{deepseek,openai,anthropic,qwen}-repeat3-recovery-batch1`。
 
-默认只预检（已执行通过，不启动容器或模型调用）：
-
-```bash
-uv run --locked --python 3.12 python scripts/run_recovery_sequence.py \
-  run-artifacts/audit/openclaw-repeat3-recovery-sequence-20261119/sequence-plan.json
-```
-
-收到用户明确启动指示后，才在持久终端中执行：
-
-```bash
-uv run --locked --python 3.12 python scripts/run_recovery_sequence.py \
-  run-artifacts/audit/openclaw-repeat3-recovery-sequence-20261119/sequence-plan.json --execute
-```
-
+以下保留当时的执行控制记录，不作为现行操作入口。
 四组开始前先统一预检所有冻结Job；执行时持有序列锁并逐组同步等待`hai recover`退出。
 一组全部slot执行结束且有完整`recovery-state.json`、`recovery-result.json`后，才启动下一组。
 若完整批次包含失败Trial，记录失败并继续后续组；最终退出码为1。
 若进程中断、输出缺失或统计不一致，立即停止序列，不提交后续组。
 输入哈希变化、重复Trial或已有输出目录均拒绝执行。脚本不接续部分批次、不自动重试或合并。
-中断后不要直接重启本清单，须审计已有结果并另行确认剩余执行范围。
+该历史清单仅作证据保留，不得用于重新派发已结案任务。
 
 执行日志及事件写入`logs/formal-experiments/openclaw-repeat3-recovery-sequence-20261119/`，
 每组独立日志，`sequence.jsonl`记录开始、完成或停止。

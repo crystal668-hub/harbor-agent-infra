@@ -29,7 +29,7 @@
 - [正式实验方案](experiments/formal-experiment-plan.md)：任务范围、实验协议和统计口径。
 - [最终验收slot元数据复核](audit/2026-11-19-audit-final-slot-metadata-restoration.md)：按Repeat3→2→1恢复22个不同Trial的token，更新13行台账，保留冻结源及无法恢复项的证据边界。
 - [Docker容器删除阻塞诊断](audit/2026-11-20-audit-docker-container-removal.md)：孤儿层空间回收、Basic 002数百万目录生成原因及containerd同步GC等待链。
-- [Repeat3 12h超时补跑准备](experiments/2026-11-19-plan-repeat3-timeout12h.md)：16组最终代表统计，38项加时补跑于11月19日21:43启动。
+- [Repeat3 12h超时补跑准备](experiments/2026-11-19-plan-repeat3-timeout12h.md)：38项加时补跑已完成并验收；临时接续入口已退役，批准与运行证据保留。
 - [Hermes × DeepSeek Repeat3最终验收](acceptance/2026-11-18-acceptance-repeat3-hermes-deepseek.md)：70项原生评分与Trial、Verifier证据逐项一致，audit零失败，正式轮已验收。
 - [OpenClaw Repeat3 DeepSeek/GPT失败审计](audit/2026-11-18-audit-openclaw-repeat3-deepseek-gpt.md)：记录 DeepSeek 额度429、父会话未完成及 GPT session 错误；5项未评分恢复已获批，待当前队列结束并按用户指示逐项启动。
 - [Hermes × Qwen Repeat3审核与最终验收](acceptance/2026-11-17-acceptance-repeat3-hermes-qwen.md)：9项均获人工评分审批；7项7200秒超时协议零分、2项非零退出保留原生评分，均无需恢复执行。
@@ -76,7 +76,7 @@
 - [失败恢复 TDD 修复验收](acceptance/2026-11-22-acceptance-failure-recovery-tdd.md)：`26dfc67` 完成复审缺口与重复合并修复；合并后 1059 项离线测试通过，开发阶段 2 项合成 Docker 门禁及独立复核通过，已合入本地 main。
 - [OpenClaw × DeepSeek/Claude Repeat3合并验收](acceptance/2026-11-19-acceptance-repeat3-openclaw-deepseek-claude.md)：两组70/70计分；正式矩阵48/48组已验收。
 - [OpenClaw × GPT/Qwen Repeat3合并验收](acceptance/2026-11-19-acceptance-repeat3-openclaw-gpt-qwen.md)：两组70/70计分；Qwen保留3项协议超时零分及4项原生执行异常。
-- [OpenClaw Repeat3四组恢复串行计划](plan/2026-11-19-plan-openclaw-repeat3-recovery-sequence.md)：记录首次11项及最后两项第二轮恢复，四组已合并验收结案。
+- [OpenClaw Repeat3四组恢复串行计划](plan/2026-11-19-plan-openclaw-repeat3-recovery-sequence.md)：四组已合并验收结案；专用串行入口已退役，保留首次及第二轮恢复记录。
 - [模型矩阵](experiments/model-matrix.md)：实验模型、输出参数及验证范围。
 - [化学工具配置](experiments/chemistry.md)：实验环境与化学工具一致性要求。
 - 加时补跑的协议及当前实现状态见[正式实验方案](experiments/formal-experiment-plan.md#146-repeat1-加时补跑修订2026-10-27)和[加时补跑手册](TIMEOUT-RERUN-GUIDE.md)。

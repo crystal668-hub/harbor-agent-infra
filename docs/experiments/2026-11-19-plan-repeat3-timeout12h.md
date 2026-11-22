@@ -4,6 +4,10 @@
 类型：plan
 状态：2026-11-22已正式合并并验收；38/38候选评分完成，最终16组1120/1120计分，台账表格已登记。
 
+2026-11-22 退役更新：本轮已结案，临时续跑监测、尝试重置队列和单slot等待脚本及其专属测试
+已按用户批准移除；不再提供这些自动接续入口。后续加时操作遵循[加时补跑手册](../TIMEOUT-RERUN-GUIDE.md)，
+按明确批准范围人工预检和派发。下文保留当时的进程、批准、归档和执行记录，历史结果及重置证据不变。
+
 ## 范围与统计
 
 范围为VGB 1.0.0rc1性质计算、Repeat3内部索引2、`skills_off`。
@@ -153,7 +157,7 @@ Docker GC清理和完整化学预检恢复后，用户明确要求重新派发�
 
 续跑执行器仍以旧挂载名启动，当前卷名变化会使它在当前Job结束后读取下一Job前的旧manifest路径失效。
 `/Volumes`不允许普通用户创建兼容符号链接，且sudo需要交互凭据，因此不修改系统挂载点。
-新建`continue_timeout_campaign_after_batch.py`，等待当前Claude Code × Qwen Job、旧执行器及其容器全部结束，
+当时使用临时续跑监测器，等待当前Claude Code × Qwen Job、旧执行器及其容器全部结束，
 之后用当前真实卷路径运行只读dry-run，再启动同一campaign。它由单实例锁保护；预览未完成但没有可运行任务时拒绝派发。
 已在2026-11-21 00:31（上海）启动监测器PID 11623；当时旧Job仍运行，
 两项重派及全部活动任务现场保持原样。此监测器不会结束或重复派发当前Job；
@@ -188,7 +192,7 @@ Basic032保留已清除现场的审计证据，不伪造活动尝试。dry-run�
 [人工批准及逐项检查](../../run-artifacts/audit/repeat3-timeout12h-engineering-approvals-20261121/approval-and-checks.json)、
 [下一轮预览](../../run-artifacts/audit/repeat3-timeout12h-engineering-approvals-20261121/preview.json)。
 
-Codex × Qwen人工批准的10项后续重派已排入`queue_approved_timeout_attempt_reset.py`监测队列，
+Codex × Qwen人工批准的10项后续重派当时已排入专用尝试重置监测队列，
 队列进程PID 51342等待当前Campaign执行器PID 17332及活动容器结束。之后会归档20个Codex失败尝试，
 保留先前Claude Code Advanced018/Basic002重置记录及当前所有有效完成项，再将10项置为新的ordinal 1；
 dry-run必须恰好显示这10项才启动。当前Hermes A007仍是待审中断，若到队列接续时仍未解决，
@@ -255,8 +259,7 @@ A016最新Trial `b4581684-2cbb-40d6-aa4d-55d9eea2bee4`以final_text_missing结�
 
 ### 2026-11-21 23:24 A012后续等待队列
 
-按用户要求，为OpenClaw × Qwen Advanced012启动等待脚本
-`scripts/wait_timeout_slot_after_executor.py`，PID61487。它等待当前Codex新一轮
+按用户要求，当时为OpenClaw × Qwen Advanced012启动专用等待器，PID61487。它等待当前Codex新一轮
 执行器PID39888及其子进程退出，核验该轮10项Trial均有终态、campaign无活动容器，
 随后调用同一manifest的dry-run；必须只有A012是可派发项且next_ordinal=3时才启动。
 Codex终态失败待审不自动获批，也不会被此等待脚本重跑。A016已按能力零分结案，不派发。
