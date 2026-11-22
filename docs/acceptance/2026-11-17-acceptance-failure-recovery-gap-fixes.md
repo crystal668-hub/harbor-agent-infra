@@ -4,7 +4,8 @@
 
 分支：`codex/failure-classification-recovery-rules`
 
-状态：独立工作树实施与离线验收通过；未合并。
+状态：主体补修已提交，既有离线回归通过；2026-11-22 独立复审发现后续流程缺口，
+暂未通过合并验收，详见[独立复审意见](../audit/2026-11-22-audit-failure-recovery-independent-review.md)。
 
 ## 修复结果
 

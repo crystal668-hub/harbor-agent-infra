@@ -4,8 +4,9 @@
 
 类型：plan（已审核规则的针对性闭环修复）
 
-状态：用户已批准并在独立工作树实施；验收结果见
-[实施验收记录](../acceptance/2026-11-17-acceptance-failure-recovery-gap-fixes.md)。
+状态：用户已批准，主体补修已提交为 `084704a`；既有测试结果见
+[实施验收记录](../acceptance/2026-11-17-acceptance-failure-recovery-gap-fixes.md)，后续流程待修项见
+[2026-11-22 独立复审意见](../audit/2026-11-22-audit-failure-recovery-independent-review.md)。尚未合并。
 
 ## 1. 目标
 
