@@ -2,7 +2,7 @@
 
 日期：2026-11-19（Asia/Shanghai）
 类型：plan
-状态：2026-11-20 16:29（上海）按用户指示重新派发；9项已完成结果保留，剩余29项进入续跑，首批两个Trial已运行。
+状态：2026-11-22已正式合并并验收；38/38候选评分完成，最终16组1120/1120计分，台账表格已登记。
 
 ## 范围与统计
 
@@ -265,3 +265,26 @@ A012仍使用43200秒预算、原冻结模型/镜像，ordinal3为最后一次�
 脚本6项门禁测试及静态检查通过，已核实等待器存活、事件为waiting，未启动A012。
 [等待器启动记录](../../run-artifacts/audit/repeat3-openclaw-qwen-a012-waiter-20261121/waiter-launch.json)、
 [状态事件](../../run-artifacts/audit/repeat3-openclaw-qwen-a012-waiter-20261121/events.jsonl)。
+
+
+## 2026-11-22 最终发布、token恢复与验收
+
+用户要求正式合并并登记最终验收，同时检索本轮缺失token元数据。
+执行`hai timeout-rerun merge`发布`run-artifacts/formal/repeat3-timeout12h-20261122/`，
+16组各70个唯一slot，共1120/1120计分；38项替换、1082项沿用，无待评分或deferred。
+原冻结plan、源快照、替换原生结果和归档失败证据哈希均核验通过。
+
+64次尝试含归档22次，缺token字段26次：4次OpenClaw从原生session恢复input/output/cache，
+2次归档Claude Code按message.id去重恢复已记录input/output（cache未知），
+20次归档Codex无完成turn的usage，继续保留未知。
+最终代表中的OpenClaw Qwen A016恢复后，本轮38项及合并视图1120项input/output覆盖均完整。
+原始与合并证据不可变，恢复结果发布为独立元数据视图；旧2h视图3项已恢复代表同步承接。
+
+逐组`hai audit`及总体`hai summary`已完成；8项诊断建议均与已有有效评分/人工裁定对账，
+不新增恢复。最终整体均分76.55，Advanced58.91、Basic83.12；保留11项生命周期异常。
+42项合并与正式汇总相关测试通过，台账14.4.2的16行均已登记“已验收”、分轨均分、
+平均分钟/slot及平均input+output tokens/slot。正式2h结果继续独立保留。
+
+[验收选择清单](../../run-artifacts/formal/repeat3-timeout12h-20261122/accepted-selected-snapshots.json)、
+[最终验收记录](../acceptance/2026-11-22-acceptance-repeat3-timeout12h.md)、
+[token恢复证据](../../run-artifacts/audit/repeat3-timeout12h-completion-check-20261122/rerun-token-recovery.json)。
