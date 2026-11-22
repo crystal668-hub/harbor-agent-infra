@@ -35,4 +35,4 @@ Qwen的8项均为`AgentTimeoutError`，执行恰达7200秒上限；各自原生V
 
 以`hai summary`同一聚合函数重算两组分轨及整体成绩：合计140/140，Advanced 38/38、
 Basic 102/102。原始70条记录对象和原生Job/Trial、协议、slot文件哈希未变化。
-当前2h正式轮分数见[实验进度台账](../experiments/formal-experiment-plan.md)。
+当前2h正式轮分数见[结果台账](../experiments/formal-experiment-results.md#13-repeat-2)。

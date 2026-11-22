@@ -11,7 +11,7 @@
 性质计算与开放生成使用各自正式命名空间，不能混合。具体批次仍须单独批准，
 本次工程重构不启动repeat2／repeat3补跑，也不改写历史实验协议。
 
-旧Repeat1协议及历史结果见[正式实验方案](experiments/formal-experiment-plan.md#146-repeat1-加时补跑修订2026-10-27)。
+旧Repeat1协议见[正式实验方案](experiments/formal-experiment-plan.md#14-repeat1-加时补跑修订2026-10-27)；历史结果见[结果台账](experiments/formal-experiment-results.md)。
 本手册定义现行接口，不用历史批次快照代替campaign当前状态。
 
 ## 1. 冻结清单

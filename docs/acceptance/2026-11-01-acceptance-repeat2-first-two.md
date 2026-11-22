@@ -57,4 +57,4 @@ DeepSeek超时为Advanced 006及Basic 029/030；Qwen超时为Advanced
 授权及计零裁定保存在各run目录，后续重建汇总须使用baseline_score_dispositions投影，
 不能仅按原始rows中的scored字段统计而漏掉协议零分。
 
-更新台账见[正式方案第14.3节](../experiments/formal-experiment-plan.md)。
+更新台账见[结果台账第1.3节](../experiments/formal-experiment-results.md#13-repeat-2)。

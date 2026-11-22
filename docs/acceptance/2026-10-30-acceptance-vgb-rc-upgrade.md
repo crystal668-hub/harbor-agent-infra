@@ -64,5 +64,5 @@ CREST单样例接近时限，不代表20道xTB题或重复运行的稳定性/时
 2026-11-13 归档路径整理：证据包从`run-artifacts/vgb-rc-upgrade-20261030/`移入`temporary/`；文件内容未改。
 
 回退步骤见[配置手册](../CONFIGURATION.md#2026-10-30-vgb-rc-运行绑定)。
-协议与当前结果见[正式方案](../experiments/formal-experiment-plan.md)。
+协议见[正式方案](../experiments/formal-experiment-plan.md)，当前结果见[结果台账](../experiments/formal-experiment-results.md)。
 旧冻结manifest中引用的历史文档路径不改写；它们仍是历史证据，不能将当前同名文档视为原哈希文件。

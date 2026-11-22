@@ -30,7 +30,7 @@ uv run --locked --python 3.12 hai run \
 
 Browse local artifacts with `uv run --locked --python 3.12 hai view`. The canonical commands, arguments, and recovery sequence are in the [CLI reference](docs/CLI-REFERENCE.md). Use the [formal experiment plan](docs/experiments/formal-experiment-plan.md) for the protocol and [configuration guide](docs/CONFIGURATION.md) for templates. Use [resume](docs/RESUME-GUIDE.md) only for unexpectedly interrupted runs; completed failures follow the audit, review, recover, and merge workflow.
 
-Current VGB: `1.0.0rc1`, isolated in `.vgb-runtime-1.0.0rc1`. Local repeat1 reports: [current selection](run-artifacts/formal/CURRENT.md). Open generation is configured but has not started. Preview it with `bash scripts/experiments/run_formal_experiments.sh --subset open-generation --dry-run`.
+Current VGB: `1.0.0rc1`, isolated in `.vgb-runtime-1.0.0rc1`. Local repeat1 reports: [current selection](run-artifacts/formal/CURRENT.md). Open generation repeat1 has one accepted run (Claude Code × DeepSeek); later combinations have not started. See the [results ledger](docs/experiments/formal-experiment-results.md). Preview it with `bash scripts/experiments/run_formal_experiments.sh --subset open-generation --dry-run`.
 
 ## Development
 

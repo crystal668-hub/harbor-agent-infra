@@ -19,7 +19,7 @@ VGB 1.0.0rc1性质计算、Repeat3内部索引2、仅`skills_off`。
 | 整体 | 1120/1120 | 76.55 |
 
 分组最终分轨成绩、平均用时及token已登记在
-[正式台账14.4.2](../experiments/formal-experiment-plan.md#1442-合并12h超时补跑轮)，
+[结果台账1.4.2](../experiments/formal-experiment-results.md#142-合并12h超时补跑轮)，
 16行进度栏统一为“已验收”。正式2h矩阵仍为48/48组，该加时视图独立统计。
 
 OpenClaw Qwen A012第三次尝试得分0.698；A016按人工能力失败接受已有官方parse-error零分，

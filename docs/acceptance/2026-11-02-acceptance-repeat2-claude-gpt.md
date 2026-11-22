@@ -23,4 +23,4 @@ Trial ID、授权文字与证据哈希的`baseline_score_dispositions`纳入70�
 两组正式分轨汇总使用`hai summary`同一聚合函数核对；Claude/GPT原生Job/Trial与Verifier
 文件未改动，Claude根结果更新前已备份，70条原始记录对象哈希保持一致。
 本机核验材料位于`run-artifacts/audit/repeat2-claude-gpt-20261102/`。
-当前成绩见[正式台账第14.3节](../experiments/formal-experiment-plan.md)。
+当前成绩见[结果台账第1.3节](../experiments/formal-experiment-results.md#13-repeat-2)。
