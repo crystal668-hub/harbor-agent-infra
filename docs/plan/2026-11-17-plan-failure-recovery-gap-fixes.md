@@ -5,7 +5,7 @@
 类型：plan（已审核规则的针对性闭环修复）
 
 状态：用户已批准；主体补修 `084704a` 及后续独立复审缺口均已实施，最终验收代码为 `26dfc67`。
-见[2026-11-22 TDD 修复验收](../acceptance/2026-11-22-acceptance-failure-recovery-tdd.md)。尚未合入 main。
+见[2026-11-22 TDD 修复验收](../acceptance/2026-11-22-acceptance-failure-recovery-tdd.md)。已于同日经用户授权合入本地 main。
 
 ## 1. 目标
 

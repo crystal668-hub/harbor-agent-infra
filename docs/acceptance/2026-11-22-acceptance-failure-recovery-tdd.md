@@ -4,7 +4,7 @@
 
 类型：acceptance
 
-状态：TDD 修复、完整离线回归、本地合成 Docker 门禁及独立定向复核通过；尚未合入 main。
+状态：TDD 修复与验收通过；2026-11-22 经用户授权完成最终审核并合入本地 main，未推送远端。
 
 ## 1. 范围与提交
 
@@ -18,9 +18,10 @@
 | `9046b67` | 将 main `4c7b98f` 整合到开发分支，处理文本冲突及人工处置校验的语义冲突 |
 | `26dfc67c70a91c4b90b8340eee7d13fc9ee3c148` | 固定最终验收代码：再次合并沿用当前代表，工程耗尽零分保持结案 |
 
-分支为 `codex/failure-classification-recovery-rules`。main 仍为
-`4c7b98f1ffb200cbd73e9f47d6e270cc63419504`，未更新。整合方向是 main → 开发分支；
-开发分支 → main 的实际合并继续等待用户批准。
+开发分支为 `codex/failure-classification-recovery-rules`，已先整合 main 基线
+`4c7b98f1ffb200cbd73e9f47d6e270cc63419504`。2026-11-22 用户授权最终审核通过后执行合并，
+本地 main 已 fast-forward 到已审查候选 `b2eea23555eddc477f54517fd3b0f41a03a6523a`；
+随后只更新合并记录与索引。代码仍与验收提交 `26dfc67` 一致。
 
 ## 2. TDD 过程
 
@@ -102,4 +103,28 @@ Docker 使用已在本地的锁定 OpenClaw 执行镜像（镜像 ID
 - 不迁移或重新修复已落盘旧评分记录；用户已确认实验全部使用新版本。
 - 不实施底层评分进程存活探测、跨进程生命周期互斥或进程树回收。
 - 评分批准现在明确逐次消费；历史“一次批准两次调用”的测试预期已同步修改，不保留隐含兼容行为。
-- 未合入 main、未 push、未部署；合并批准只针对后续明确审核的提交。
+- 已合入本地 main，未 push、未启动新实验；没有重跑、重评或改写历史正式产物。
+
+
+## 7. 最终合并前审核与合并后验证
+
+2026-11-22 用户明确授权“最终合并前审核，没问题后执行合并”。审核确认：
+
+- main 基线仍为 `4c7b98f`，候选为 `b2eea23`，两个工作树均干净；main 已是候选的祖先。
+- 候选的生产代码、测试与依赖相对已验收 `26dfc67` 无差异，关键契约复测 **60 passed**。
+- Ruff 与差异格式检查通过；受控文档链接有效，独立工作树之外的 9 个实验证据链接在主仓库
+  `run-artifacts` 中核实存在。未检测到活动项目实验执行器或运行中的 Docker 容器。
+- 在主工作区执行 `git merge --ff-only`，main 从 `4c7b98f` 前进到 `b2eea23`，树内容与审核候选一致。
+
+主工作区第一次完整回归为 1037 passed、21 failed。失败集中在 Hermes 合成测试夹具：它将包含
+空格的外接卷 Python 路径直接写入 shebang，导致假 CLI 无法启动；这些文件在本次功能合并中原本
+没有变化。新增含空格解释器路径回归先得到 **1 failed**，随后以正确引用路径的 shell 启动器修复
+夹具，相关测试 **37 passed**。修复提交为 `266272d`，只修改测试夹具和回归，生产代码没有改变。
+
+在主工作区重新执行完整离线回归得到 **1059 passed、109 deselected、36 条上游 warnings**
+（51.34 秒）。新增数量为上述 1 项路径回归；生产代码仍与 `26dfc67` 一致。Ruff、差异格式、
+变更文档链接及 CLI 启动检查均通过，主工作区已提供 `score-repair`、`recovery-migrate` 及三值分类。
+
+合并后日志：`/tmp/failure-recovery-postmerge-full-final.txt`；路径回归 red/green 日志：
+`/tmp/failure-recovery-path-fixture-red.txt`、`/tmp/failure-recovery-path-fixture-green.txt`。
+原开发分支及工作树保留并同步到最终 main；未推送远端，未启动正式实验，未改写历史产物。

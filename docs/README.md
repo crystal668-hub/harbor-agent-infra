@@ -69,11 +69,11 @@
 - [通用加时模块验收](acceptance/2026-11-08-acceptance-generic-timeout-rerun.md)：repeat1／2／3策略冻结、跨轮身份、范围修订、合并与旧清单边界；未启动正式补跑。
 - [Repeat2 的2h超时项清单与加时审核](audit/2026-11-08-audit-repeat2-timeout-inventory.md)：原12h目录保留9项有效结果、失败尝试证据归档；34项于11月9日在原目录受控重派并运行，尚未合并验收。
 - [Repeat2 超时补跑后续处置计划](plan/2026-11-11-plan-repeat2-timeout-followup.md)：A019已独立恢复评分；另三项工程补跑规划采用全局并发2并允许不同harness重叠，仍待并行执行器和OpenClaw镜像条件转换验收。
-- [失败分类与重跑判定规则调整计划](plan/2026-11-16-plan-failure-classification-recovery-rules.md)：用户已审核；实现与[离线验收](acceptance/2026-11-16-acceptance-failure-recovery-rules.md)在独立工作树完成，等待批准合并。
+- [失败分类与重跑判定规则调整计划](plan/2026-11-16-plan-failure-classification-recovery-rules.md)：已于 2026-11-22 经用户授权合入本地 main；最终结果见[TDD 修复验收](acceptance/2026-11-22-acceptance-failure-recovery-tdd.md)。
 - [失败分类和恢复控制实施记录](implementation/2026-11-16-implementation-failure-recovery-rules.md)：接口收敛、主工作区未提交内容处理及运行隔离边界。
-- [失败恢复闭环缺口修复计划](plan/2026-11-17-plan-failure-recovery-gap-fixes.md)：三项主体补修已提交为 `084704a`；既有测试见[验收记录](acceptance/2026-11-17-acceptance-failure-recovery-gap-fixes.md)，尚未合并。
+- [失败恢复闭环缺口修复计划](plan/2026-11-17-plan-failure-recovery-gap-fixes.md)：三项主体补修及后续复审修正已合入本地 main；历史测试见[验收记录](acceptance/2026-11-17-acceptance-failure-recovery-gap-fixes.md)。
 - [失败恢复规则独立复审](audit/2026-11-22-audit-failure-recovery-independent-review.md)：保留对 `084704a` 的历史问题及修正建议。
-- [失败恢复 TDD 修复验收](acceptance/2026-11-22-acceptance-failure-recovery-tdd.md)：`26dfc67` 完成复审缺口与重复合并修复；1058 项离线测试、2 项合成 Docker 门禁及独立复核通过，尚未合入 main。
+- [失败恢复 TDD 修复验收](acceptance/2026-11-22-acceptance-failure-recovery-tdd.md)：`26dfc67` 完成复审缺口与重复合并修复；合并后 1059 项离线测试通过，开发阶段 2 项合成 Docker 门禁及独立复核通过，已合入本地 main。
 - [OpenClaw × DeepSeek/Claude Repeat3合并验收](acceptance/2026-11-19-acceptance-repeat3-openclaw-deepseek-claude.md)：两组70/70计分；正式矩阵48/48组已验收。
 - [OpenClaw × GPT/Qwen Repeat3合并验收](acceptance/2026-11-19-acceptance-repeat3-openclaw-gpt-qwen.md)：两组70/70计分；Qwen保留3项协议超时零分及4项原生执行异常。
 - [OpenClaw Repeat3四组恢复串行计划](plan/2026-11-19-plan-openclaw-repeat3-recovery-sequence.md)：记录首次11项及最后两项第二轮恢复，四组已合并验收结案。

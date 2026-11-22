@@ -5,7 +5,7 @@
 类型：audit（提交核对、独立子代理审查与合并准备）
 
 状态：本报告保留对 `084704a` 的历史审查意见；待修项随后已按 TDD 修复，最终代码为 `26dfc67`，
-详见[修复与验收记录](../acceptance/2026-11-22-acceptance-failure-recovery-tdd.md)。尚未合入 main。
+详见[修复与验收记录](../acceptance/2026-11-22-acceptance-failure-recovery-tdd.md)。后续已于同日经用户授权合入本地 main。
 
 ## 1. 审查版本与范围
 
@@ -176,7 +176,7 @@ formal、native merge、resume 共用该语义。补充成功、已关闭超时�
 | 独立子代理六个相关测试文件 | 250 passed，1 条依赖弃用警告 |
 | 独立合成契约复现 | 确认 F1—F6；既有测试未覆盖上述组合 |
 | 工作树状态 | 审查代码提交后及子代理结束时均干净 |
-| main 与正式实验 | 未合并、未运行实验、未改正式产物 |
+| 审查时的 main 与正式实验 | 当时未合并、未运行实验、未改正式产物；后续合并见最终验收记录 |
 
 独立复现脚本：`/tmp/hai-independent-review.py`；输出：
 `/tmp/hai-independent-review-output.jsonl`；定向测试日志：`/tmp/hai-independent-review-pytest.txt`。
