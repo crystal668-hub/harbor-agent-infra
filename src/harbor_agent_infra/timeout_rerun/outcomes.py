@@ -78,16 +78,18 @@ def verdict(path: Path, slot: dict) -> dict:
             if "response" in raw and raw["response"] != answer.text:
                 raise ValueError("Official score belongs to a different answer")
             return {"status": "completed", "score": score, "reason": "verified_final_and_vgb"}
-        from harbor_agent_infra.recovery.ledger import attempts, ledger_path
+        from harbor_agent_infra.recovery.ledger import ledger_path, scoring_state
         from harbor_agent_infra.recovery.review import scoring_review
 
-        count = len(attempts(ledger_path(path.parent), "scoring"))
-        if count >= 2:
+        state = scoring_state(ledger_path(path.parent))
+        if state["needs_reconciliation"]:
+            return {"status": "review", "reason": "scoring_attempt_reconciliation_required"}
+        if state["exhausted"]:
             return {"status": "scoring_zero", "reason": "scoring_retries_exhausted", "score": 0.0}
         review_path = path.parent / "scoring-review.json"
         if not review_path.is_file():
             return {"status": "review", "reason": "scoring_review_required"}
-        scoring_review(path, answer.text, count)
+        scoring_review(path, answer.text, len(state["attempts"]))
         return {"status": "scoring_pending", "reason": "approved_final_answer_scoring_repair"}
     from harbor_agent_infra.recovery.decision import assess_trial
 

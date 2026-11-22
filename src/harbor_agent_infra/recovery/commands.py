@@ -63,11 +63,14 @@ def dispatch(args) -> int:
         answer = final_answer(path.parent / "agent", harness)
         if not answer:
             raise ValueError("No verified final answer for score-only repair")
-        from harbor_agent_infra.recovery.ledger import attempts, ledger_path
+        from harbor_agent_infra.recovery.ledger import ledger_path, scoring_state
         from harbor_agent_infra.recovery.review import scoring_review
 
-        used = len(attempts(ledger_path(path.parent), "scoring"))
-        if used < 2:
+        scoring = scoring_state(ledger_path(path.parent))
+        if scoring["needs_reconciliation"]:
+            raise ValueError("Scoring attempt needs evidence reconciliation before another action")
+        used = len(scoring["attempts"])
+        if not scoring["exhausted"]:
             scoring_review(path, answer.text, used, args.review)
         from harbor_agent_infra.recovery.resolution import protocol_domain
 
@@ -79,7 +82,7 @@ def dispatch(args) -> int:
             print(
                 json.dumps(
                     {
-                        "action": "score_repair" if used < 2 else "protocol_zero",
+                        "action": "protocol_zero" if scoring["exhausted"] else "score_repair",
                         "trial_id": trial["id"],
                         "repairs_used": used,
                         "repair_limit": 2,

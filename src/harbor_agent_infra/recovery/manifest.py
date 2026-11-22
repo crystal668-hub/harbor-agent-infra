@@ -179,16 +179,17 @@ class RecoveryManifest:
     def validate_for_dispatch(self, *, formal: bool | None = None) -> None:
         """Validate the single source of truth used by recovery dispatch."""
         formal = formal if formal is not None else self.is_formal
-        from harbor_agent_infra.recovery.claims import validate_approval
+        from harbor_agent_infra.recovery.claims import effective_classification, validate_approval
 
         for slot in self.slots:
             slot.validate_dispatch_budget()
         if formal and self.metadata.get("approval_source") == "auto_test":
             raise ValueError("Formal recovery requires approval_source=human")
         for slot in self.get_approved_slots():
-            if slot.failure_classification.category != FailureCategory.ENGINEERING:
+            classification = effective_classification(self, slot)
+            if classification.category != FailureCategory.ENGINEERING:
                 raise ValueError("Only engineering failures may be approved for Agent recovery")
-            if not slot.can_substitute:
+            if slot.substitution_count >= slot.max_substitutions:
                 raise ValueError(f"Approved slot has no remaining budget: {slot.slot_id}")
             if self.metadata.get("approval_source") != "auto_test" or formal:
                 validate_approval(self, slot)

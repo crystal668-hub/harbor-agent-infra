@@ -6,6 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 
+from harbor_agent_infra.contracts.failure_types import FailureCategory, FailureClassification
 from harbor_agent_infra.recovery import ledger
 from harbor_agent_infra.recovery.review import validate_review
 
@@ -45,15 +46,7 @@ def validate_approval(manifest, slot) -> dict:
     from harbor_agent_infra.recovery.native_plan import assessment
 
     validity, domain = assessment(path, trial)
-    from harbor_agent_infra.resume.answers import final_answer
-
-    harness = (trial.get("config", {}).get("agent") or {}).get("name")
-    answer = (
-        final_answer(path.parent / "agent", harness)
-        if harness in {"codex", "claude-code", "hermes", "openclaw"}
-        else None
-    )
-    if validity == "valid" or domain is not None or answer is not None:
+    if validity == "valid" or domain is not None:
         from harbor_agent_infra.timeout_rerun.outcomes import invalid_answer_review
 
         harness = (trial.get("config", {}).get("agent") or {}).get("name")
@@ -89,6 +82,36 @@ def validate_approval(manifest, slot) -> dict:
         if current and str(current) != decision["trial_id"]:
             raise ValueError("Approval is not bound to the current representative")
     return decision
+
+
+def effective_classification(manifest, slot) -> FailureClassification:
+    """Return the dispatch classification while preserving the automatic result."""
+    original = slot.failure_classification
+    if original.category == FailureCategory.ENGINEERING:
+        return original
+    if original.category != FailureCategory.PENDING_REVIEW:
+        return original
+    decision = validate_approval(manifest, slot)
+    if decision.get("category") != FailureCategory.ENGINEERING.value:
+        return original
+    return FailureClassification(
+        category=FailureCategory.ENGINEERING,
+        reason=f"human adjudication: {decision['reason']}",
+        is_substitutable=True,
+        evidence={
+            **original.evidence,
+            "adjudication": {
+                "approval_id": decision["approval_id"],
+                "category": decision["category"],
+                "phase": decision["phase"],
+                "action": decision["action"],
+                "result_sha256": decision["result_sha256"],
+            },
+        },
+        confidence=1.0,
+        phase=decision["phase"],
+        review_required=False,
+    )
 
 
 def claim_approval(manifest, slot) -> dict:

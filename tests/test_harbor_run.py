@@ -15,6 +15,7 @@ from harbor_agent_infra.harbor import run as run_module
 from harbor_agent_infra.harbor.run import (
     RunEventSink,
     _evaluate_record_file,
+    _formal_slots_closed,
     _job_execution_settings,
     _repair_event_result_paths,
     _score_summary,
@@ -187,6 +188,29 @@ def test_score_summary_counts_zero_and_keeps_missing_distinct() -> None:
     assert summary == {"records": 3, "scored": 2, "mean_vgb_score": 0.4}
     assert timing["missing_slots"] == 3 and timing["total_seconds"] is None
     assert _score_summary([{"scored": False}])["mean_vgb_score"] is None
+
+
+def test_formal_agent_timeout_zero_closes_slot_only_after_terminal_job() -> None:
+    timeout = {
+        "task_name": "track__task-1",
+        "run_lifecycle_status": "failed",
+        "protocol_completion_status": "completed",
+        "scored": True,
+        "score_source": "protocol_zero",
+        "effective_reward": 0.0,
+        "failure_mode": "agent_timeout",
+        "vgb_domain_result": {
+            "reason": "agent_budget_exhausted",
+            "scores": {"score": 0.0},
+        },
+    }
+    expected = {"track__task-1": {"slot_id": "slot-1"}}
+
+    assert _formal_slots_closed([timeout], expected, job_terminal=True)
+    assert not _formal_slots_closed([timeout], expected, job_terminal=False)
+    assert not _formal_slots_closed([timeout], {**expected, "track__task-2": {}}, True)
+    unresolved = {**timeout, "protocol_completion_status": "failed"}
+    assert not _formal_slots_closed([unresolved], expected, job_terminal=True)
 
 
 def test_job_execution_settings_ignores_retry_exception_order() -> None:

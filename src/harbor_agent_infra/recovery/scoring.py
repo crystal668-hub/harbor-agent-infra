@@ -124,11 +124,10 @@ async def score_output(
     for entry in reversed(state["scoring"]):
         if entry.get("status") == "completed" and entry.get("domain_result"):
             return entry["domain_result"]
-    if any(a["status"] in {"reserved", "interrupted"} for a in state["scoring"]):
+    budget = ledger.scoring_state(target)
+    if budget["needs_reconciliation"]:
         raise ValueError("Interrupted scoring invocation needs evidence reconciliation")
-    if len(state["scoring"]) >= 2:
-        if any(a.get("status") != "failed" for a in state["scoring"]):
-            raise ValueError("Scoring budget outcome needs review")
+    if budget["exhausted"]:
         return write_zero(path, reason="scoring_repair_budget_exhausted", category="engineering")
     initial = state.get("initial_scoring")
     if initial and initial.get("status") == "completed" and initial.get("domain_result"):
@@ -178,7 +177,7 @@ async def score_output(
             if not isinstance(exc, Exception) or first:
                 raise
             state = ledger._read(target)
-            if len(state["scoring"]) >= 2:
+            if ledger.scoring_state(target)["exhausted"]:
                 return write_zero(
                     path, reason="scoring_repair_budget_exhausted", category="engineering"
                 )

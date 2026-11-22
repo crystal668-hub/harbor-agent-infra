@@ -149,6 +149,116 @@ class TestRecoveryManifest:
         assert slot.slot_id in manifest.approved_slot_ids
         assert slot.approved is True
 
+    def test_human_engineering_adjudication_is_effective_without_rewriting_auto_classification(
+        self, monkeypatch
+    ) -> None:
+        from harbor_agent_infra.recovery import claims
+
+        original = FailureClassification(
+            category=FailureCategory.PENDING_REVIEW,
+            reason="Unknown failure",
+            is_substitutable=False,
+            evidence={"exception": "UnmappedError"},
+            confidence=0.0,
+        )
+        slot = RecoverySlot("job1", "task1", "trial-1", original)
+        manifest = RecoveryManifest(
+            "run-1",
+            None,
+            datetime.now(),
+            slots=[slot],
+            metadata={
+                "approvals": [{"slot_id": slot.slot_id}],
+                "approval_source": "human",
+                "run_dir": "/fixture/run",
+            },
+        )
+        decision = {
+            "approval_id": "approval-1",
+            "category": "engineering",
+            "phase": "agent_execution",
+            "action": "agent_replacement",
+            "reason": "Confirmed infrastructure failure",
+            "result_sha256": "bound-result-sha",
+        }
+        monkeypatch.setattr(claims, "validate_approval", lambda *_: decision)
+
+        effective = claims.effective_classification(manifest, slot)
+
+        assert effective.category == FailureCategory.ENGINEERING
+        assert effective.evidence["exception"] == "UnmappedError"
+        assert effective.evidence["adjudication"]["approval_id"] == "approval-1"
+        assert slot.failure_classification.category == FailureCategory.PENDING_REVIEW
+        manifest.validate_for_dispatch(formal=False)
+        assert slot.failure_classification.category == FailureCategory.PENDING_REVIEW
+
+    def test_pending_review_engineering_approval_accepts_unscored_final_answer(self, tmp_path,
+                                                                               monkeypatch):
+        from harbor_agent_infra.recovery import native_plan
+        from harbor_agent_infra.recovery.claims import effective_classification
+        from harbor_agent_infra.recovery.review import trial_binding
+        from harbor_agent_infra.resume.io import write_object
+
+        trial_path = tmp_path / "jobs/job/trial/result.json"
+        trial = {
+            "id": "trial-1",
+            "task_name": "track__task1",
+            "config": {"agent": {"name": "codex"}},
+            "exception_info": {"exception_type": "UnmappedError"},
+            "finished_at": "2026-11-17T00:00:00Z",
+        }
+        write_object(trial_path, trial)
+        answer_path = trial_path.parent / "agent/codex.txt"
+        answer_path.parent.mkdir(parents=True)
+        answer_path.write_text(
+            '{"type":"item.completed","item":{"type":"agent_message","text":"answer"}}\n'
+            '{"type":"turn.completed"}\n'
+        )
+        decision = {
+            **trial_binding(trial_path),
+            "schema_version": "recovery-approval.v2",
+            "approval_id": "approval-1",
+            "approval_source": "human",
+            "authorization": "Approved after reviewing the execution failure",
+            "reason": "Unmapped runtime failure is engineering-related",
+            "category": "engineering",
+            "action": "agent_replacement",
+            "phase": "agent_execution",
+            "run_id": "run-1",
+            "slot_id": "job::track__task1",
+            "original_trial_id": "trial-1",
+            "next_ordinal": 1,
+            "budget_used": 0,
+            "budget_limit": 2,
+            "result_path": str(trial_path),
+        }
+        original = FailureClassification(
+            FailureCategory.PENDING_REVIEW,
+            "Unknown failure",
+            False,
+            {"exception": "UnmappedError"},
+            confidence=0.0,
+        )
+        slot = RecoverySlot("job", "track__task1", "trial-1", original)
+        manifest = RecoveryManifest(
+            "run-1",
+            None,
+            datetime.now(),
+            slots=[slot],
+            metadata={
+                "run_dir": str(tmp_path),
+                "approval_source": "human",
+                "approvals": [decision],
+            },
+        )
+        monkeypatch.setattr(native_plan, "assessment", lambda *_: ("review", None))
+
+        effective = effective_classification(manifest, slot)
+        manifest.validate_for_dispatch(formal=False)
+
+        assert effective.category == FailureCategory.ENGINEERING
+        assert slot.failure_classification.category == FailureCategory.PENDING_REVIEW
+
     def test_approve_all_substitutable(self) -> None:
         """Should auto-approve only substitutable slots."""
         fc_eng = FailureClassification(

@@ -234,6 +234,32 @@ def test_score_repair_success_keeps_native_execution_evidence(tmp_path, monkeypa
     assert scan(plan)["complete"]
 
 
+@pytest.mark.parametrize(
+    ("statuses", "expected"),
+    [
+        (["reserved", "reserved"], "review"),
+        (["failed", "reserved"], "review"),
+        (["failed", "interrupted"], "review"),
+        (["failed", "failed"], "scoring_zero"),
+    ],
+)
+def test_scoring_repair_exhaustion_requires_two_confirmed_failures(
+    tmp_path, statuses, expected
+):
+    from harbor_agent_infra.recovery.ledger import finish, ledger_path, reserve
+
+    plan, _ = campaign(tmp_path)
+    path = dispatch(plan, kind="VgbVerifierError", score=None)
+    ledger_file = ledger_path(path.parent)
+    for status in statuses:
+        claim = reserve(ledger_file, "scoring", trial_id="original-trial")
+        if status != "reserved":
+            finish(ledger_file, claim["reservation_id"], status=status)
+
+    outcome = scan(plan)["slots"][plan["slots"][0]["slot_id"]]
+    assert outcome["status"] == expected
+
+
 def bind_invalid_answer(plan, path):
     from harbor_agent_infra.resume.answers import final_answer
 

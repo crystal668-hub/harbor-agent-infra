@@ -63,6 +63,7 @@
 - [Repeat2 超时补跑后续处置计划](plan/2026-11-11-plan-repeat2-timeout-followup.md)：A019已独立恢复评分；另三项工程补跑规划采用全局并发2并允许不同harness重叠，仍待并行执行器和OpenClaw镜像条件转换验收。
 - [失败分类与重跑判定规则调整计划](plan/2026-11-16-plan-failure-classification-recovery-rules.md)：用户已审核；实现与[离线验收](acceptance/2026-11-16-acceptance-failure-recovery-rules.md)在独立工作树完成，等待批准合并。
 - [失败分类和恢复控制实施记录](implementation/2026-11-16-implementation-failure-recovery-rules.md)：接口收敛、主工作区未提交内容处理及运行隔离边界。
+- [失败恢复闭环缺口修复计划](plan/2026-11-17-plan-failure-recovery-gap-fixes.md)：评分预约耗尽判定、人工工程裁定派发和正式超时零分 run 结案；已在独立工作树实施，见[验收记录](acceptance/2026-11-17-acceptance-failure-recovery-gap-fixes.md)，等待批准合并。
 - [模型矩阵](experiments/model-matrix.md)：实验模型、输出参数及验证范围。
 - [化学工具配置](experiments/chemistry.md)：实验环境与化学工具一致性要求。
 - 加时补跑的协议及当前实现状态见[正式实验方案](experiments/formal-experiment-plan.md#146-repeat1-加时补跑修订2026-10-27)和[加时补跑手册](TIMEOUT-RERUN-GUIDE.md)。

@@ -138,7 +138,10 @@ class RecoveryExecutor:
                 if slot.original_run not in ("", "unknown")
                 else self.manifest.run_name
             )
-            if not slot.can_substitute:
+            from harbor_agent_infra.recovery.claims import effective_classification
+
+            effective = effective_classification(self.manifest, slot)
+            if effective.category.value != "engineering" or slot.substitution_count >= 2:
                 continue
             config = await self._load_original_job_config(slot)
             if config is not None:
@@ -191,13 +194,26 @@ class RecoveryExecutor:
             "substitution_count": slot.substitution_count,
             "substitution_attempt": slot.substitution_count + 1,
             "failure_reason": slot.failure_classification.reason,
+            "original_classification": {
+                "category": slot.failure_classification.category.value,
+                "reason": slot.failure_classification.reason,
+                "phase": slot.failure_classification.phase,
+                "evidence": slot.failure_classification.evidence,
+            },
             "recovery_run": self.recovery_run_name,
             "recovery_timestamp": datetime.now().isoformat(),
         }
         if self.manifest.metadata.get("approvals"):
-            from harbor_agent_infra.recovery.claims import approval_for
+            from harbor_agent_infra.recovery.claims import approval_for, effective_classification
 
             recovery_metadata["approval"] = approval_for(self.manifest, slot)
+            effective = effective_classification(self.manifest, slot)
+            recovery_metadata["adjudicated_classification"] = {
+                "category": effective.category.value,
+                "reason": effective.reason,
+                "phase": effective.phase,
+                "evidence": effective.evidence,
+            }
         if change := self.manifest.metadata.get("condition_change"):
             recovery_metadata["condition_change"] = change
             recovery_metadata["statistical_role"] = "new_condition_observation"
@@ -301,11 +317,22 @@ class RecoveryExecutor:
         Shared with dry-run validation; never creates a Job or writes files.
         """
         if self.manifest.is_formal or self.manifest.metadata.get("approvals"):
-            from harbor_agent_infra.recovery.claims import validate_approval
+            from harbor_agent_infra.recovery.claims import (
+                effective_classification,
+                validate_approval,
+            )
 
             validate_approval(self.manifest, slot)
+            classification = effective_classification(self.manifest, slot)
+        else:
+            from harbor_agent_infra.recovery.claims import effective_classification
+
+            classification = effective_classification(self.manifest, slot)
         slot.validate_dispatch_budget()
-        if not slot.can_substitute or slot.failure_classification.category.value != "engineering":
+        if (
+            classification.category.value != "engineering"
+            or slot.substitution_count >= slot.max_substitutions
+        ):
             raise ValueError(
                 f"Cannot substitute: count={slot.substitution_count}, max={slot.max_substitutions}"
             )

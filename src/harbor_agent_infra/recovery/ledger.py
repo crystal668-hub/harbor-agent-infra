@@ -143,6 +143,27 @@ def attempts(path: Path, kind: str) -> list[dict]:
     return list(_read(path)[kind])
 
 
+def scoring_state(path: Path) -> dict:
+    """Summarize scoring repairs without treating reservations as failed attempts."""
+    entries = attempts(path, "scoring")
+    statuses = [entry.get("status") for entry in entries]
+    if any(status not in {"reserved", "failed", "completed", "interrupted", "not_started"}
+           for status in statuses):
+        raise LedgerError("Invalid scoring repair status")
+    return {
+        "attempts": entries,
+        "reserved": statuses.count("reserved"),
+        "failed": statuses.count("failed"),
+        "completed": statuses.count("completed"),
+        "interrupted": statuses.count("interrupted"),
+        "not_started": statuses.count("not_started"),
+        "needs_reconciliation": any(
+            status in {"reserved", "interrupted"} for status in statuses
+        ),
+        "exhausted": statuses.count("failed") >= 2,
+    }
+
+
 def initial_score(path: Path, *, trial_id: str, status: str) -> None:
     """Record the original invocation separately from the two repair attempts."""
     with transaction(path) as value:

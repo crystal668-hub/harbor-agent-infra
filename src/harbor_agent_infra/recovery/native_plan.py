@@ -237,6 +237,8 @@ class SlotPlan:
     action: str = "original"
     substitution_count: int = 0
     replacement_adjudications: list[dict] = field(default_factory=list)
+    original_classification: dict | None = None
+    adjudicated_classification: dict | None = None
 
 
 @dataclass
@@ -275,6 +277,8 @@ class NativeMergePlan:
                     ),
                     "substitution_count": slot.substitution_count,
                     "replacement_adjudications": slot.replacement_adjudications,
+                    "original_classification": slot.original_classification,
+                    "adjudicated_classification": slot.adjudicated_classification,
                     "attempts": [
                         {
                             "trial_id": c.trial["id"],
@@ -468,10 +472,10 @@ def _add_recovery(
     indexed = trial_index(root)
     matched = set()
     for approved_slot in approved:
-        if (
-            not approved_slot.can_substitute
-            or approved_slot.failure_classification.category.value != "engineering"
-        ):
+        from harbor_agent_infra.recovery.claims import effective_classification
+
+        adjudicated = effective_classification(manifest, approved_slot)
+        if adjudicated.category.value != "engineering" or approved_slot.substitution_count >= 2:
             raise ValueError(f"Invalid approval or exhausted budget: {approved_slot.slot_id}")
         original_run = approved_slot.original_run
         if original_run not in ("", "unknown", plan.run_id):
@@ -480,6 +484,18 @@ def _add_recovery(
         if key not in by_anchor:
             raise ValueError(f"Approved slot not uniquely anchored in original run: {key}")
         slot = by_anchor[key]
+        slot.original_classification = {
+            "category": approved_slot.failure_classification.category.value,
+            "reason": approved_slot.failure_classification.reason,
+            "phase": approved_slot.failure_classification.phase,
+            "evidence": approved_slot.failure_classification.evidence,
+        }
+        slot.adjudicated_classification = {
+            "category": adjudicated.category.value,
+            "reason": adjudicated.reason,
+            "phase": adjudicated.phase,
+            "evidence": adjudicated.evidence,
+        }
         outcome = outcomes.get(approved_slot.slot_id)
         if outcome is None:
             raise ValueError("Missing approved slot outcome")
@@ -598,6 +614,11 @@ def _select(slot: SlotPlan, plan: NativeMergePlan) -> None:
         return
     slot.substitution_count += len(fresh)
     validity, _ = assessment(slot.original_path, slot.original_trial)
+    if (
+        validity == "review"
+        and (slot.adjudicated_classification or {}).get("category") == "engineering"
+    ):
+        validity = "engineering"
     if any(d["trial_id"] == slot.original_trial["id"]
            for d in slot.replacement_adjudications):
         validity = "engineering"

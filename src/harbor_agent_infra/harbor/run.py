@@ -132,6 +132,35 @@ def _score_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def _is_closed_protocol_timeout(record: dict[str, Any]) -> bool:
+    return (
+        (record.get("vgb_domain_result") or {}).get("reason") == "agent_budget_exhausted"
+        and record.get("score_source") == "protocol_zero"
+        and record.get("effective_reward") == 0.0
+        and record.get("protocol_completion_status") == "completed"
+    )
+
+
+def _formal_slots_closed(records: list[dict[str, Any]], expected: dict, job_terminal: bool) -> bool:
+    by_task = {record["task_name"]: record for record in records}
+    return (
+        job_terminal
+        and bool(expected)
+        and len(records) == len(expected)
+        and set(by_task) == set(expected)
+        and all(
+            _is_closed_protocol_timeout(row)
+            or (
+                row.get("run_lifecycle_status") == "completed"
+                and row.get("scored") is True
+                and not row.get("failure_mode")
+                and not row.get("evaluation_error")
+            )
+            for row in records
+        )
+    )
+
+
 def _evaluate_record_file(path: Path, runtime: VgbRuntime) -> dict[str, Any]:
     record = json.loads(path.read_text(encoding="utf-8"))
     if record.get("run_lifecycle_status") != "completed":
@@ -422,6 +451,7 @@ class RunEventSink:
                     vgb_domain_result=protocol,
                     score_source="protocol_zero",
                     effective_reward=0.0,
+                    protocol_completion_status="completed",
                     effective_reward_disposition=reward_disposition,
                     trial_result=effective_trial,
                     recovery_resolved=True,
@@ -648,9 +678,39 @@ async def run_paired_jobs(
             records.append(final)
         records.sort(key=lambda item: (item["group_id"], item["trial_name"]))
         if status == "completed" and any(
-            record.get("evaluation_error") or record.get("failure_mode") for record in records
+            record.get("evaluation_error")
+            or (record.get("failure_mode") and not _is_closed_protocol_timeout(record))
+            for record in records
         ):
             status = "partial"
+        formal_group_closed = {}
+        if slot_bindings is not None:
+            for current_group_id in materialized.groups:
+                expected = slot_bindings.get(current_group_id, {})
+                group_records = [
+                    record for record in records if record["group_id"] == current_group_id
+                ]
+                active = next((item for item in groups if item.group_id == current_group_id), None)
+                controller_ok = not any(
+                    error.get("group_id") == current_group_id for error in errors
+                )
+                terminal_job = (
+                    controller_ok
+                    and active is not None
+                    and active.status in {"completed", "failed"}
+                )
+                formal_group_closed[current_group_id] = _formal_slots_closed(
+                    group_records, expected, terminal_job
+                )
+            if (
+                not cancelled
+                and len(groups) == len(materialized.groups)
+                and not errors
+                and all(formal_group_closed.values())
+            ):
+                status = "completed"
+            elif status == "completed":
+                status = "partial"
         summary = {}
         group_track = {}
         active_groups = {item.group_id: item for item in groups}
@@ -661,7 +721,11 @@ async def run_paired_jobs(
             active = active_groups.get(current_group_id)
             summary[current_group_id] = {
                 **_score_summary(group_records),
-                "status": active.status if active else "completed",
+                "status": (
+                    "completed"
+                    if formal_group_closed.get(current_group_id)
+                    else active.status if active else "completed"
+                ),
                 "errors": active.n_errors if active else 0,
                 "cancelled": active.n_cancelled if active else 0,
             }
@@ -741,7 +805,12 @@ async def run_paired_jobs(
                         None,
                     ),
                     "status": next(
-                        (item.status for item in groups if item.group_id == current_group_id),
+                        (
+                            "completed"
+                            if formal_group_closed.get(current_group_id)
+                            else item.status
+                            for item in groups if item.group_id == current_group_id
+                        ),
                         "pending",
                     ),
                 }
@@ -847,7 +916,11 @@ async def run_paired_jobs(
                     "group_id": item.group_id,
                     "job_id": item.job_id,
                     "job_dir": str(item.job_dir),
-                    "status": item.status,
+                    "status": (
+                        "completed"
+                        if formal_group_closed.get(item.group_id)
+                        else item.status
+                    ),
                     "n_trials": item.n_trials,
                     "n_errors": item.n_errors,
                     "n_cancelled": item.n_cancelled,
