@@ -7,25 +7,16 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from harbor_agent_infra.recovery import ledger
+
+# Kept as the public identity constructor; validation lives with the ledger.
+from harbor_agent_infra.recovery.ledger import scoring_identity as identity
 from harbor_agent_infra.recovery.resolution import write_zero
 from harbor_agent_infra.recovery.review import scoring_review
 from harbor_agent_infra.resume.io import read_object, write_object
 
 
-def identity(trial: dict, answer: str) -> dict:
-    config = trial.get("config") or {}
-    return {
-        "trial_id": str(trial["id"]),
-        "task_name": trial["task_name"],
-        "answer_sha256": ledger.digest(answer),
-        "verifier_sha256": ledger.digest(
-            {
-                k: config.get(k)
-                for k in ("verifier", "timeout_multiplier", "verifier_timeout_multiplier")
-            }
-        ),
-        "task_checksum": trial.get("task_checksum"),
-    }
+class ScoreRepairPending(ValueError):
+    """One approved repair failed; another attempt requires a new review."""
 
 
 def legacy_attempts(directory: Path, trial: dict, answer: str) -> list[dict]:
@@ -87,6 +78,9 @@ async def score_output(
     closed = protocol_domain(path, trial)
     if closed:
         return closed
+    repaired = ledger.repaired_domain(directory)
+    if repaired:
+        return repaired
     official = saved_score(directory, trial["task_name"])
     if official:
         reward = ((trial.get("verifier_result") or {}).get("rewards") or {}).get("vgb_score")
@@ -120,21 +114,14 @@ async def score_output(
                 state["scoring"] = previous
     ledger.bind(target, binding)
     export()
-    state = ledger._read(target)
-    for entry in reversed(state["scoring"]):
-        if entry.get("status") == "completed" and entry.get("domain_result"):
-            return entry["domain_result"]
-    budget = ledger.scoring_state(target)
-    if budget["needs_reconciliation"]:
+    state = ledger.scoring_state(target, trial=trial, answer=answer)
+    if state.domain_result:
+        return state.domain_result
+    if state.needs_reconciliation:
         raise ValueError("Interrupted scoring invocation needs evidence reconciliation")
-    if budget["exhausted"]:
+    if state.exhausted:
         return write_zero(path, reason="scoring_repair_budget_exhausted", category="engineering")
-    initial = state.get("initial_scoring")
-    if initial and initial.get("status") == "completed" and initial.get("domain_result"):
-        export()
-        return initial["domain_result"]
-    if initial and initial.get("status") in {"reserved", "interrupted"}:
-        raise ValueError("Initial scoring invocation needs interruption reconciliation")
+    initial = state.initial_scoring
     prior_verifier = bool((trial.get("verifier") or {}).get("started_at"))
     artifact = directory / "verifier/vgb-evaluation.json"
     if initial is None and (prior_verifier or artifact.exists()):
@@ -143,62 +130,67 @@ async def score_output(
     first = initial is None and allow_initial
     if initial is None and not first:
         ledger.initial_score(target, trial_id=str(trial["id"]), status="failed")
+    reservation = None
     if first:
         ledger.initial_score(target, trial_id=str(trial["id"]), status="reserved")
-        approval = None
     else:
-        approval = scoring_review(path, answer, len(state["scoring"]), review_path)
+        approval = scoring_review(path, answer, state.used, review_path)
+        reservation = ledger.reserve(
+            target,
+            "scoring",
+            trial_id=str(trial["id"]),
+            approval_id=approval["approval_id"],
+            expected_used=state.used,
+        )
+    export()
     track, task_id = trial["task_name"].split("__", 1)
-    while True:
-        reservation = None
-        if not first:
-            reservation = ledger.reserve(
-                target,
-                "scoring",
-                trial_id=str(trial["id"]),
-                approval_id=f"{approval['approval_id']}:{len(state['scoring'])}",
-            )
-        export()
-        try:
-            domain = await asyncio.wait_for(
-                evaluate(runtime, track=track, task_id=task_id, response=answer),
-                timeout=timeout,
-            )
-        except BaseException as exc:
-            status = "failed" if isinstance(exc, Exception) else "interrupted"
-            if reservation:
-                ledger.finish(target, reservation["reservation_id"], status=status)
-                with ledger.transaction(target) as saved:
-                    saved["scoring"][-1]["error_type"] = type(exc).__name__
-            else:
-                with ledger.transaction(target) as saved:
-                    saved["initial_scoring"]["status"] = status
-            export()
-            if not isinstance(exc, Exception) or first:
-                raise
-            state = ledger._read(target)
-            if ledger.scoring_state(target)["exhausted"]:
-                return write_zero(
-                    path, reason="scoring_repair_budget_exhausted", category="engineering"
-                )
+    try:
+        domain = await asyncio.wait_for(
+            evaluate(runtime, track=track, task_id=task_id, response=answer),
+            timeout=timeout,
+        )
+        domain = ledger.validate_domain(domain, trial, answer)
+    except BaseException as exc:
+        status = "failed" if isinstance(exc, Exception) else "interrupted"
+        if reservation:
+            ledger.finish(target, reservation["reservation_id"], status=status)
+            with ledger.transaction(target) as saved:
+                saved["scoring"][-1]["error_type"] = type(exc).__name__
         else:
-            if reservation:
-                ledger.finish(
-                    target, reservation["reservation_id"], status="completed", domain_result=domain
-                )
-            else:
-                with ledger.transaction(target) as saved:
-                    saved["initial_scoring"].update(status="completed", domain_result=domain)
-            export()
-            write_object(
-                artifact,
-                {
-                    "schema_version": "vgb-verifier-artifact.v1",
-                    "vgb_status": "scored",
-                    "domain_result": domain,
-                },
+            with ledger.transaction(target) as saved:
+                saved["initial_scoring"]["status"] = status
+        export()
+        if not isinstance(exc, Exception) or first:
+            raise
+        state = ledger.scoring_state(target, trial=trial, answer=answer)
+        if state.exhausted:
+            return write_zero(
+                path, reason="scoring_repair_budget_exhausted", category="engineering"
             )
-            return domain
+        raise ScoreRepairPending(
+            "Scoring repair failed; a new current-budget approval is required"
+        ) from exc
+    if reservation:
+        ledger.finish(
+            target, reservation["reservation_id"], status="completed", domain_result=domain
+        )
+    else:
+        with ledger.transaction(target) as saved:
+            saved["initial_scoring"].update(
+                status="completed",
+                domain_result=domain,
+                finished_at=datetime.now(UTC).isoformat(),
+            )
+    export()
+    write_object(
+        artifact,
+        {
+            "schema_version": "vgb-verifier-artifact.v1",
+            "vgb_status": "scored",
+            "domain_result": domain,
+        },
+    )
+    return ledger.scoring_state(target, trial=trial, answer=answer).domain_result
 
 
 def record_initial(directory: Path, trial: dict) -> None:

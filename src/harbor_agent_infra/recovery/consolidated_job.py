@@ -96,16 +96,14 @@ def consolidate_jobs(stage: Path, output: Path, plan, records: list[dict]) -> di
             trial_dir = job / trial_name
             shutil.copytree(archived_source.parent, trial_dir, symlinks=True)
             final_trial = final_job / trial_name
-            native = copy.deepcopy(source_result)
+            from harbor_agent_infra.recovery.resolution import source_trial_evidence
+
+            native = copy.deepcopy(source_trial_evidence(archived_source, source_result))
             domain = record.get("vgb_domain_result") or {}
             reward_disposition = None
-            from harbor_agent_infra.recovery.resolution import (
-                apply_effective_reward,
-                is_protocol_zero,
-            )
+            from harbor_agent_infra.recovery.resolution import apply_effective_reward
 
-            if is_protocol_zero(domain):
-                native, reward_disposition = apply_effective_reward(native, domain)
+            native, reward_disposition = apply_effective_reward(native, domain)
             native["trial_name"] = trial_name
             native["trial_uri"] = final_trial.as_uri()
             native["config"]["trial_name"] = trial_name
@@ -146,6 +144,9 @@ def consolidate_jobs(stage: Path, output: Path, plan, records: list[dict]) -> di
             record["trial_result_path"] = str(final_trial / "result.json")
             record["trial_name"] = record["record_id"] = trial_name
             record["trial_result"] = parsed.model_dump(mode="json")
+            if reward_disposition:
+                record["effective_reward"] = reward_disposition["effective_reward"]
+                record["score_source"] = reward_disposition["score_source"]
             record["merge_provenance"] = provenance
             record["final_attempt"] = {
                 **(record.get("final_attempt") or {}),
@@ -210,11 +211,13 @@ def consolidate_jobs(stage: Path, output: Path, plan, records: list[dict]) -> di
                 n_concurrent_trials=config.n_concurrent_trials, retry=config.retry, trials=locks
             )
             write_json(job / "lock.json", lock.model_dump(mode="json"))
+        from harbor_agent_infra.recovery.resolution import record_is_closed
+
         details[group] = {
             "group_id": group,
             "job_id": str(job_id),
             "job_dir": str(final_job),
-            "status": "failed" if stats.n_errored_trials else "completed",
+            "status": "completed" if all(record_is_closed(row) for row in rows) else "failed",
             "n_trials": len(trials),
             "n_errors": stats.n_errored_trials,
             "n_cancelled": stats.n_cancelled_trials,

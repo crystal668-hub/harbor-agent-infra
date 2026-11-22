@@ -164,6 +164,10 @@ def test_scoring_first_plus_two_repairs_across_callers(tmp_path):
         asyncio.run(score_output(path, "42", object(), evaluate=fail, timeout=1))
     approve_score(path)
     original = path.read_bytes()
+    with pytest.raises(ValueError, match="new current-budget approval"):
+        asyncio.run(score_output(path, "42", object(), evaluate=fail, timeout=1))
+    assert len(calls) == 2
+    approve_score(path, used=1)
     domain = asyncio.run(score_output(path, "42", object(), evaluate=fail, timeout=1))
     assert len(calls) == 3  # one initial call + two repairs
     assert domain["scoring_source"] == "protocol_zero"
@@ -289,6 +293,12 @@ def test_same_scoring_trial_cannot_renew_budget_in_copied_directory(tmp_path):
         calls.append(1)
         raise RuntimeError("fixture failure")
 
+    with pytest.raises(ValueError, match="new current-budget approval"):
+        asyncio.run(score_output(path, "42", None, evaluate=fail, timeout=1))
+    with pytest.raises(ValueError, match="Review must bind"):
+        asyncio.run(score_output(copied / "result.json", "42", None, evaluate=fail, timeout=1))
+    assert len(calls) == 1
+    approve_score(path, used=1)
     first = asyncio.run(score_output(path, "42", None, evaluate=fail, timeout=1))
     second = asyncio.run(score_output(copied / "result.json", "42", None, evaluate=fail, timeout=1))
     assert first == second

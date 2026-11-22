@@ -188,6 +188,11 @@ def test_score_repair_never_runs_agent_and_is_bounded(tmp_path, monkeypatch):
     )
     monkeypatch.setattr("harbor_agent_infra.timeout_rerun.execution.Job.create", no_job)
     result = asyncio.run(run_campaign(manifest))
+    assert not result["complete"] and len(calls) == 1
+    assert next(iter(result["slots"].values()))["status"] == "review"
+    assert not asyncio.run(run_campaign(manifest))["complete"] and len(calls) == 1
+    approve_score(path, used=1)
+    result = asyncio.run(run_campaign(manifest))
     assert result["complete"] and len(calls) == 2
     assert next(iter(result["slots"].values()))["status"] == "scoring_zero"
     assert asyncio.run(run_campaign(manifest))["complete"] and len(calls) == 2
@@ -246,13 +251,16 @@ def test_score_repair_success_keeps_native_execution_evidence(tmp_path, monkeypa
 def test_scoring_repair_exhaustion_requires_two_confirmed_failures(
     tmp_path, statuses, expected
 ):
-    from harbor_agent_infra.recovery.ledger import finish, ledger_path, reserve
+    from harbor_agent_infra.recovery.ledger import bind, finish, ledger_path, reserve
+    from harbor_agent_infra.recovery.scoring import identity
 
     plan, _ = campaign(tmp_path)
     path = dispatch(plan, kind="VgbVerifierError", score=None)
     ledger_file = ledger_path(path.parent)
+    trial = read_object(path)
+    bind(ledger_file, identity(trial, "42"))
     for status in statuses:
-        claim = reserve(ledger_file, "scoring", trial_id="original-trial")
+        claim = reserve(ledger_file, "scoring", trial_id=trial["id"])
         if status != "reserved":
             finish(ledger_file, claim["reservation_id"], status=status)
 

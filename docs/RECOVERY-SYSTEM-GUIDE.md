@@ -61,6 +61,27 @@ RecoveryManifest.approve_slot() 只同步旧展示字段，不制造人工授权
 `verifier_result.rewards`、VGB domain score 均为 0；disposition 记录原始 reward 与覆盖原因。
 当前账本不提供“底层评分进程尚未结束时禁止下一次评分”的运行时门禁；该并发约束不属于本次改动。
 
+### 评分与结案接口收敛（2026-11-22）
+
+评分首次调用与两次修复仍使用 `attempt-ledger.v1`。所有读取入口通过 `ScoringState` 校验
+Trial、task checksum、答案/评分条件哈希、每条 repair 的 Trial/ordinal/reservation 和评分 schema。
+有效 completed 结果优先于耗尽判定；`reserved`/`interrupted` 待对账；只有两次经验证的 failed
+且没有有效结果时才判协议零分。结论可从账本只读推导，`protocol-zero.json` 是可补写的证据投影。
+
+每条 `recovery-approval.v2` 评分批准只授权一次追加调用，`budget_used` 必须等于当前已用次数。
+第一次修复失败返回待审；第二次需要新批准 ID 及 `budget_used=1`。不再为同一个批准 ID 自动添加
+后缀以连用两次。预约事务再次核对预期额度，目录复制不能刷新授权。
+
+`effective-reward-disposition.v2` 统一投影协议零分与成功修复评分：`score_source` 为
+`protocol_zero`、`score_repair` 或 `initial_scoring`；保存 `effective_reward`、原生 verifier result、
+源证据摘要和评分账本来源。选定 Trial、代表 Job 和 Infra 汇总采用同一有效分数，原始证据保留。
+`execution_status`/`run_lifecycle_status` 和 errors 仍描述原生执行；`protocol_completion_status`
+及 group/run 完成状态依据有效 disposition，不能仅凭原生错误计数降为 partial。
+
+`native-merge-plan.v2` 使用按 Trial ID 索引的 `attempt_adjudications`，取代会被后续批准覆盖的
+slot 级单个裁定字段。每项包含原自动分类、人工裁定、证据 SHA 和批准信息；裁定只作用于绑定的
+原始尝试或候选，不允许跳过未经裁定的较早待审候选。历史原件不回写。
+
 ### 审批和迁移接口（2026-11-16）
 
 `metadata.approvals` 是逐 slot 的批准数组。每条使用以下字段：

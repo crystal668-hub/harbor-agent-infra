@@ -200,6 +200,9 @@ def test_formal_agent_timeout_zero_closes_slot_only_after_terminal_job() -> None
         "effective_reward": 0.0,
         "failure_mode": "agent_timeout",
         "vgb_domain_result": {
+            "status": "scored",
+            "scoring_source": "protocol_zero",
+            "closed": True,
             "reason": "agent_budget_exhausted",
             "scores": {"score": 0.0},
         },
@@ -209,7 +212,7 @@ def test_formal_agent_timeout_zero_closes_slot_only_after_terminal_job() -> None
     assert _formal_slots_closed([timeout], expected, job_terminal=True)
     assert not _formal_slots_closed([timeout], expected, job_terminal=False)
     assert not _formal_slots_closed([timeout], {**expected, "track__task-2": {}}, True)
-    unresolved = {**timeout, "protocol_completion_status": "failed"}
+    unresolved = {**timeout, "execution_validity": "review"}
     assert not _formal_slots_closed([unresolved], expected, job_terminal=True)
 
 

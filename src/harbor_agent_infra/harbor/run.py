@@ -142,22 +142,12 @@ def _is_closed_protocol_timeout(record: dict[str, Any]) -> bool:
 
 
 def _formal_slots_closed(records: list[dict[str, Any]], expected: dict, job_terminal: bool) -> bool:
+    from harbor_agent_infra.recovery.resolution import record_is_closed
+
     by_task = {record["task_name"]: record for record in records}
     return (
-        job_terminal
-        and bool(expected)
-        and len(records) == len(expected)
-        and set(by_task) == set(expected)
-        and all(
-            _is_closed_protocol_timeout(row)
-            or (
-                row.get("run_lifecycle_status") == "completed"
-                and row.get("scored") is True
-                and not row.get("failure_mode")
-                and not row.get("evaluation_error")
-            )
-            for row in records
-        )
+        job_terminal and bool(expected) and len(records) == len(expected)
+        and set(by_task) == set(expected) and all(record_is_closed(row) for row in records)
     )
 
 

@@ -110,8 +110,8 @@ def project_attempt(
             "scored": domain is not None,
             "evaluable": domain is not None,
             "vgb_domain_result": domain,
-        "effective_reward": (domain or {}).get("effective_reward"),
-        "score_source": (domain or {}).get("scoring_source"),
+            "effective_reward": (domain or {}).get("effective_reward"),
+            "score_source": (domain or {}).get("scoring_source"),
             "evaluation": (domain or {}).get("raw_evaluation"),
             "projection_source": "native_recovery_artifacts",
         }
@@ -241,7 +241,7 @@ def publish_native_snapshot(plan: NativeMergePlan, output: Path) -> dict:
                 validity, domain = assessment(slot.original_path, slot.original_trial)
                 if domain:
                     base.update(scored=True, evaluable=True, vgb_domain_result=domain)
-                base.setdefault("execution_validity", validity)
+                base["execution_validity"] = validity
             base["attempts"] = attempts
             base["substitution_count"] = slot.substitution_count
             base["recovery_resolved"] = bool(slot.selected) or bool(base.get("recovery_resolved"))
@@ -262,6 +262,9 @@ def publish_native_snapshot(plan: NativeMergePlan, output: Path) -> dict:
                 base["final_attempt"] = next(
                     a for a in attempts if a.get("trial_id") == latest.trial["id"]
                 )
+            from harbor_agent_infra.recovery.resolution import project_record_score
+
+            project_record_score(base)
             records.append(base)
             # Write the representative record as a view; all attempt records remain available.
             write_json(
@@ -297,8 +300,12 @@ def publish_native_snapshot(plan: NativeMergePlan, output: Path) -> dict:
             grouped[record["group_id"]].append(record)
             tracks[record["group_id"]][record["task_name"].split("__", 1)[0]].append(record)
         summaries = {group: score_summary(rows) for group, rows in grouped.items()}
-        for summary in summaries.values():
-            summary["status"] = "failed" if summary["errors"] else "completed"
+        from harbor_agent_infra.recovery.resolution import record_is_closed
+
+        for group, summary in summaries.items():
+            summary["status"] = (
+                "completed" if all(record_is_closed(row) for row in grouped[group]) else "failed"
+            )
         envelope["summary"] = {
             "timing": summarize_slot_timing(records),
             "group_order": list(grouped),
@@ -323,12 +330,13 @@ def publish_native_snapshot(plan: NativeMergePlan, output: Path) -> dict:
                 group_track_summary=envelope["summary"]["group_track"],
                 source_run_id=plan.run_id,
                 paths={"output_root": str(output)},
-                status="partial" if any(s["errors"] for s in summaries.values()) else "completed",
+                status=("partial" if any(s["status"] != "completed" for s in summaries.values())
+                        else "completed"),
                 recovery_sources=[str(r) for r in plan.recoveries],
             )
             manifest["groups"] = list(consolidated.values())
             manifest["jobs_root"] = str(output / "jobs")
-            manifest["partial_run"] = any(s["errors"] for s in summaries.values())
+            manifest["partial_run"] = any(s["status"] != "completed" for s in summaries.values())
             manifest["events_path"] = str(output / "events" / "trials.jsonl")
             manifest["per_record_root"] = str(output / "per-record")
             write_json(stage / name, manifest)

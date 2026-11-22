@@ -74,7 +74,8 @@ RUN 接受原始运行名称、run 目录或 Job 目录；名称默认从项目 
 
 `hai score-repair TRIAL_RESULT [--harness HARNESS] [--review FILE] [--runtime PYTHON] [--dry-run]`
 只处理终态 Trial 的可信终答，不运行 Agent。默认读 Trial 旁 `scoring-review.json`，
-审核绑定当前原生结果、答案和最多两次评分修复预算；成功保留实际分数，耗尽生成协议零分。
+审核绑定当前原生结果、答案和当前已用预算；每条批准只执行一次修复，最多追加两次。
+首次修复失败返回待审，第二次需新批准 ID 和 `budget_used=1`；成功保留实际分数，耗尽生成协议零分。
 先用 `--dry-run`，该模式不加载 VGB、不写文件。执行后使用原有 merge 或受支持的 resume
 投影流程同步选定视图；score-repair 本身不自动覆盖已发布结果。
 

@@ -28,15 +28,9 @@ from harbor_agent_infra.timing import summarize_slot_timing
 
 
 def zero_domain(task_name: str, reason: str, source="timeout_amendment_protocol_zero") -> dict:
-    track, task_id = task_name.split("__", 1)
-    return {
-        "status": "scored",
-        "track": track,
-        "task_id": task_id,
-        "scores": {"score": 0.0},
-        "scoring_source": source,
-        "reason": reason,
-    }
+    from harbor_agent_infra.recovery.resolution import zero_domain as protocol_zero
+
+    return {**protocol_zero(task_name, reason), "scoring_source": source}
 
 
 def statistics(rows: list[dict]) -> dict:
@@ -135,15 +129,6 @@ def project_replacement(
         if final["status"] == "completed"
         else zero_domain(slot["task_name"], final["reason"])
     )
-    reward_disposition = None
-    from harbor_agent_infra.recovery.resolution import apply_effective_reward, is_protocol_zero
-
-    if is_protocol_zero(domain):
-        record["trial_result"], reward_disposition = apply_effective_reward(
-            record["trial_result"], domain
-        )
-        record["effective_reward_disposition"] = reward_disposition
-        record["official_vgb_scored"] = False
     answer = (
         final_answer(origin.parent / "agent", slot["harness"])
         if final["status"] == "completed"
@@ -154,7 +139,7 @@ def project_replacement(
         evaluable=True,
         vgb_domain_result=domain,
         official_vgb_scored=final["status"] == "completed",
-        protocol_completion_status="completed" if final["status"] == "completed" else "failed",
+        execution_validity="valid",
         answer_text=answer.text if answer else "",
         full_response_text=answer.text if answer else "",
         short_answer_text=answer.text if answer else "",
@@ -163,6 +148,23 @@ def project_replacement(
         repeat_index=template.get("repeat_index"),
         trial_result_path=str(output / relative / origin.name),
     )
+    from harbor_agent_infra.recovery.resolution import project_record_score
+
+    project_record_score(record)
+    reward_disposition = record.get("effective_reward_disposition")
+    if reward_disposition:
+        # Preserve immutable attempt bytes, then publish an explicit reward projection.
+        evidence_relative = (
+            Path("evidence/timeout-attempts") / origin.parent.parent.name / origin.parent.name
+        )
+        evidence_dir = stage / evidence_relative
+        shutil.copytree(origin.parent, evidence_dir, dirs_exist_ok=True)
+        record["effective_reward_disposition"]["source_trial_result_path"] = str(
+            output / evidence_relative / origin.name
+        )
+        record["trial_result"]["trial_uri"] = (output / relative).as_uri()
+        write_object(copied, record["trial_result"])
+        write_object(copied.parent / "effective-reward-disposition.json", reward_disposition)
     for key in (
         "slot_id",
         "provider",
@@ -364,7 +366,7 @@ def merge_campaign(
                 tracks = defaultdict(list)
                 for row in analysis_rows:
                     tracks[row["task_name"].split("__", 1)[0]].append(row)
-                summary = score_summary(analysis_rows)
+                summary = {**score_summary(analysis_rows), "status": "completed"}
                 payload["summary"] = {
                     "timing": summary["timing"],
                     "group_order": ["skills_off"],
@@ -382,6 +384,7 @@ def merge_campaign(
                         schema_version="timeout-rerun-formal-snapshot.v1",
                         source_run_id=source["source_run_id"],
                         status="completed",
+                        partial_run=False,
                         timeout_amendment=payload["timeout_amendment"],
                         group_summary=payload["summary"]["groups"],
                         group_track_summary=payload["summary"]["group_track"],

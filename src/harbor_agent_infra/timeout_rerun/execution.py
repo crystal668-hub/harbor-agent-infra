@@ -17,7 +17,7 @@ from harbor.environments.factory import EnvironmentFactory
 from harbor.utils.env import resolve_env_vars
 
 from adapters.vgb_verifier import evaluate_final_response
-from harbor_agent_infra.recovery.scoring import score_output
+from harbor_agent_infra.recovery.scoring import ScoreRepairPending, score_output
 from harbor_agent_infra.resume.answers import final_answer
 from harbor_agent_infra.resume.io import read_object, write_object
 from harbor_agent_infra.resume.lifecycle import attach_checkpoints, run_lock
@@ -190,9 +190,14 @@ async def repair_score(plan: dict, slot: dict, attempt: dict):
     timeout = (verifier.get("override_timeout_sec") or task["verifier"]["timeout_sec"]) * multiplier
     if verifier.get("max_timeout_sec") is not None:
         timeout = min(timeout, verifier["max_timeout_sec"])
-    domain = await score_output(
-        path, answer.text, runtime, evaluate=evaluate_final_response, timeout=timeout
-    )
+    try:
+        domain = await score_output(
+            path, answer.text, runtime, evaluate=evaluate_final_response, timeout=timeout
+        )
+    except ScoreRepairPending:
+        provenance["status"] = "review"
+        write_object(provenance_path, provenance)
+        return
     from harbor_agent_infra.recovery.resolution import is_protocol_zero
 
     provenance["domain_result"] = domain

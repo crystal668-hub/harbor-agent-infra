@@ -88,6 +88,8 @@ def effective_classification(manifest, slot) -> FailureClassification:
     """Return the dispatch classification while preserving the automatic result."""
     original = slot.failure_classification
     if original.category == FailureCategory.ENGINEERING:
+        if manifest.metadata.get("approvals"):
+            validate_approval(manifest, slot)
         return original
     if original.category != FailureCategory.PENDING_REVIEW:
         return original

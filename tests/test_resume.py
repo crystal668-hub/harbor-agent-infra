@@ -758,7 +758,9 @@ def test_unfinished_checkpoint_scoring_zero_closes_without_forged_trial_finish(o
     path = directory / "result.json"
     original_bytes = path.read_bytes()
     ledger = directory / "attempt-ledger.json"
-    bind(ledger, {"trial_id": str(result.id)})
+    from harbor_agent_infra.recovery.scoring import identity
+
+    bind(ledger, identity(result.model_dump(mode="json"), "42"))
     for _ in range(2):
         entry = reserve(ledger, "scoring", trial_id=str(result.id))
         finish(ledger, entry["reservation_id"], status="failed")

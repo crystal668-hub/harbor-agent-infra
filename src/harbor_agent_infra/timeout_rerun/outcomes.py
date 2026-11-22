@@ -81,15 +81,18 @@ def verdict(path: Path, slot: dict) -> dict:
         from harbor_agent_infra.recovery.ledger import ledger_path, scoring_state
         from harbor_agent_infra.recovery.review import scoring_review
 
-        state = scoring_state(ledger_path(path.parent))
-        if state["needs_reconciliation"]:
+        state = scoring_state(ledger_path(path.parent), trial=trial, answer=answer.text)
+        if state.needs_reconciliation:
             return {"status": "review", "reason": "scoring_attempt_reconciliation_required"}
-        if state["exhausted"]:
+        if state.exhausted:
             return {"status": "scoring_zero", "reason": "scoring_retries_exhausted", "score": 0.0}
         review_path = path.parent / "scoring-review.json"
         if not review_path.is_file():
             return {"status": "review", "reason": "scoring_review_required"}
-        scoring_review(path, answer.text, len(state["attempts"]))
+        decision = read_object(review_path)
+        if any(a.get("approval_id") == decision.get("approval_id") for a in state.attempts):
+            return {"status": "review", "reason": "scoring_review_required"}
+        scoring_review(path, answer.text, state.used)
         return {"status": "scoring_pending", "reason": "approved_final_answer_scoring_repair"}
     from harbor_agent_infra.recovery.decision import assess_trial
 

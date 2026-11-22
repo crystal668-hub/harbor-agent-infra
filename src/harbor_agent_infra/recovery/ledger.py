@@ -8,10 +8,12 @@ from __future__ import annotations
 import fcntl
 import hashlib
 import json
+import math
 import os
 import tempfile
 import uuid
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -87,11 +89,14 @@ def reserve(
     limit: int = 2,
     trial_id: str | None = None,
     approval_id: str | None = None,
+    expected_used: int | None = None,
 ) -> dict:
     if kind not in {"engineering", "scoring"} or type(limit) is not int or limit != 2:
         raise LedgerError("Only fixed two-attempt replacement budgets are supported")
     with transaction(path) as value:
         entries = value[kind]
+        if expected_used is not None and len(entries) != expected_used:
+            raise LedgerError("Scoring approval budget changed before reservation")
         if approval_id and any(a.get("approval_id") == approval_id for a in entries):
             raise LedgerError("Approval has already been consumed")
         if len(entries) >= limit:
@@ -143,25 +148,145 @@ def attempts(path: Path, kind: str) -> list[dict]:
     return list(_read(path)[kind])
 
 
-def scoring_state(path: Path) -> dict:
-    """Summarize scoring repairs without treating reservations as failed attempts."""
-    entries = attempts(path, "scoring")
-    statuses = [entry.get("status") for entry in entries]
-    if any(status not in {"reserved", "failed", "completed", "interrupted", "not_started"}
-           for status in statuses):
-        raise LedgerError("Invalid scoring repair status")
+def scoring_identity(trial: dict, answer: str) -> dict:
+    config = trial.get("config") or {}
     return {
-        "attempts": entries,
-        "reserved": statuses.count("reserved"),
-        "failed": statuses.count("failed"),
-        "completed": statuses.count("completed"),
-        "interrupted": statuses.count("interrupted"),
-        "not_started": statuses.count("not_started"),
-        "needs_reconciliation": any(
-            status in {"reserved", "interrupted"} for status in statuses
+        "trial_id": str(trial["id"]),
+        "task_name": trial["task_name"],
+        "answer_sha256": digest(answer),
+        "verifier_sha256": digest(
+            {
+                k: config.get(k)
+                for k in ("verifier", "timeout_multiplier", "verifier_timeout_multiplier")
+            }
         ),
-        "exhausted": statuses.count("failed") >= 2,
+        "task_checksum": trial.get("task_checksum"),
     }
+
+
+def validate_domain(domain: dict, trial: dict, answer: str | None = None) -> dict:
+    """Validate a scored result before it can be persisted or selected."""
+    track, task_id = trial["task_name"].split("__", 1)
+    score = (domain.get("scores") or {}).get("score") if isinstance(domain, dict) else None
+    if (
+        not isinstance(domain, dict)
+        or domain.get("status") != "scored"
+        or type(score) not in (int, float)
+        or not math.isfinite(score)
+        or domain.get("track", track) != track
+        or domain.get("task_id", task_id) != task_id
+    ):
+        raise LedgerError("Invalid scoring result schema or task identity")
+    response = (domain.get("raw_answer") or {}).get("response")
+    if answer is not None and response is not None and response != answer:
+        raise LedgerError("Scoring result answer changed")
+    return {**domain, "track": track, "task_id": task_id}
+
+
+@dataclass(frozen=True)
+class ScoringState:
+    """Validated read-only budget and outcome; initial scoring is never a repair."""
+
+    identity: dict | None
+    initial_scoring: dict | None
+    attempts: tuple[dict, ...]
+    domain_result: dict | None
+    ledger_sha256: str | None
+
+    @property
+    def used(self) -> int:
+        return len(self.attempts)
+
+    @property
+    def needs_reconciliation(self) -> bool:
+        return any(
+            a.get("status") in {"reserved", "interrupted", "not_started"}
+            for a in (self.initial_scoring or {}, *self.attempts)
+        )
+
+    @property
+    def exhausted(self) -> bool:
+        return (
+            self.domain_result is None
+            and self.used == 2
+            and all(a["status"] == "failed" for a in self.attempts)
+        )
+
+
+def scoring_state(path: Path, *, trial: dict, answer: str | None = None) -> ScoringState:
+    """Bind every repair and completed score to the current Trial and answer."""
+    value = _read(path)
+    entries = value["scoring"]
+    initial = value.get("initial_scoring")
+    binding = value.get("identity")
+    statuses = {"reserved", "failed", "completed", "interrupted", "not_started"}
+    if initial is not None and (
+        not isinstance(initial, dict)
+        or initial.get("trial_id") != str(trial["id"])
+        or initial.get("status") not in statuses
+    ):
+        raise LedgerError("Initial scoring identity or status changed")
+    has_result = bool(initial and initial.get("domain_result"))
+    if entries or has_result:
+        if not isinstance(binding, dict):
+            raise LedgerError("Scoring repairs require a complete identity binding")
+    if binding is not None:
+        if not isinstance(binding, dict):
+            raise LedgerError("Invalid scoring identity binding")
+        harness = ((trial.get("config") or {}).get("agent") or {}).get("name")
+        if answer is None and harness in {"codex", "claude-code", "hermes", "openclaw"}:
+            from harbor_agent_infra.resume.answers import final_answer
+
+            final = final_answer(path.parent / "agent", harness)
+            if final is None:
+                raise LedgerError("Scoring final answer is unavailable")
+            answer = final.text
+        expected = scoring_identity(trial, answer or "")
+        if answer is None:
+            expected["answer_sha256"] = binding.get("answer_sha256")
+        if (
+            set(binding) != set(expected)
+            or binding != expected
+            or not isinstance(binding.get("answer_sha256"), str)
+            or len(binding["answer_sha256"]) != 64
+        ):
+            raise LedgerError("Scoring Trial, answer, task or verifier identity changed")
+    seen = set()
+    for ordinal, entry in enumerate(entries, 1):
+        if (
+            not isinstance(entry, dict)
+            or entry.get("trial_id") != str(trial["id"])
+            or type(entry.get("ordinal")) is not int
+            or entry["ordinal"] != ordinal
+            or entry.get("status") not in statuses
+            or not isinstance(entry.get("reservation_id"), str)
+            or not entry["reservation_id"]
+            or entry["reservation_id"] in seen
+        ):
+            raise LedgerError("Invalid scoring repair identity, ordinal or reservation")
+        seen.add(entry["reservation_id"])
+        if entry["status"] == "completed" and not entry.get("domain_result"):
+            raise LedgerError("Completed scoring repair has no result")
+    checksum = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+    selected = None
+    for ordinal, entry in enumerate([initial or {}, *entries]):
+        if entry.get("domain_result") is not None:
+            if entry.get("status") != "completed":
+                raise LedgerError("Only completed scoring attempts may carry a result")
+            domain = validate_domain(entry["domain_result"], trial, answer)
+            if selected is None:
+                selected = {
+                    **domain,
+                    "scoring_source": "score_repair" if ordinal else "initial_scoring",
+                    "closed": True,
+                    "scoring_evidence": {
+                        "trial_id": str(trial["id"]),
+                        "ledger_sha256": checksum,
+                        "identity": binding,
+                        "ordinal": ordinal,
+                    },
+                }
+    return ScoringState(binding, initial, tuple(entries), selected, checksum)
 
 
 def initial_score(path: Path, *, trial_id: str, status: str) -> None:
@@ -178,39 +303,8 @@ def repaired_domain(directory: Path) -> dict | None:
     path = ledger_path(directory)
     if not path.exists():
         return None
-    value = _read(path)
     native = directory / (
         "result.json" if (directory / "result.json").exists() else "resume-checkpoint.json"
     )
-    if value.get("identity"):
-        trial = json.loads(native.read_text())
-        if value["identity"].get("trial_id") != str(trial.get("id")) or value["identity"].get(
-            "task_name"
-        ) != trial.get("task_name"):
-            raise LedgerError("Repaired score Trial identity changed")
-    binding = value.get("identity")
-    if binding:
-        config = trial.get("config") or {}
-        conditions = digest({k: config.get(k) for k in (
-            "verifier", "timeout_multiplier", "verifier_timeout_multiplier")})
-        if binding.get("verifier_sha256") != conditions:
-            raise LedgerError("Repaired score verifier conditions changed")
-        harness = (config.get("agent") or {}).get("name")
-        if harness in {"codex", "claude-code", "hermes", "openclaw"}:
-            from harbor_agent_infra.resume.answers import final_answer
-
-            answer = final_answer(directory / "agent", harness)
-            if answer is None or digest(answer.text) != binding["answer_sha256"]:
-                raise LedgerError("Repaired final answer changed")
-    entries = [value.get("initial_scoring") or {}, *value["scoring"]]
-    for entry in reversed(entries):
-        if entry.get("status") == "completed" and entry.get("domain_result"):
-            import math
-
-            domain = entry["domain_result"]
-            score = (domain.get("scores") or {}).get("score")
-            if (domain.get("status") != "scored" or type(score) not in (int, float)
-                    or not math.isfinite(score)):
-                raise LedgerError("Invalid repaired score")
-            return domain
-    return None
+    trial = json.loads(native.read_text())
+    return scoring_state(path, trial=trial).domain_result

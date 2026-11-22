@@ -140,8 +140,10 @@ def _exhausted_rate_limit_capability_zero(path: Path, trial: dict, decision: dic
 def assessment(path: Path, trial: dict) -> tuple[str, dict | None]:
     """Validity and scoring are independent of Harbor lifecycle success."""
     from harbor_agent_infra.recovery.ledger import repaired_domain
-    from harbor_agent_infra.recovery.resolution import protocol_domain
+    from harbor_agent_infra.recovery.resolution import protocol_domain, source_trial_evidence
 
+    projected_trial = trial
+    trial = source_trial_evidence(path, trial)
     exception = trial.get("exception_info") or {}
     kind = exception.get("exception_type")
     artifact_path = path.parent / "verifier" / "vgb-evaluation.json"
@@ -178,7 +180,7 @@ def assessment(path: Path, trial: dict) -> tuple[str, dict | None]:
             ),
             "operator_disposition": decision,
         }
-    protocol = protocol_domain(path, trial)
+    protocol = protocol_domain(path, projected_trial)
     if protocol:
         return "valid", protocol
     repaired = repaired_domain(path.parent)
@@ -237,8 +239,7 @@ class SlotPlan:
     action: str = "original"
     substitution_count: int = 0
     replacement_adjudications: list[dict] = field(default_factory=list)
-    original_classification: dict | None = None
-    adjudicated_classification: dict | None = None
+    attempt_adjudications: dict[str, dict] = field(default_factory=dict)
 
 
 @dataclass
@@ -254,7 +255,7 @@ class NativeMergePlan:
 
     def to_dict(self) -> dict:
         return {
-            "schema_version": "native-merge-plan.v1",
+            "schema_version": "native-merge-plan.v2",
             "original_run": self.run_id,
             "original_dir": str(self.original),
             "recovery_runs": [str(root) for root in self.recoveries],
@@ -277,8 +278,7 @@ class NativeMergePlan:
                     ),
                     "substitution_count": slot.substitution_count,
                     "replacement_adjudications": slot.replacement_adjudications,
-                    "original_classification": slot.original_classification,
-                    "adjudicated_classification": slot.adjudicated_classification,
+                    "attempt_adjudications": slot.attempt_adjudications,
                     "attempts": [
                         {
                             "trial_id": c.trial["id"],
@@ -436,6 +436,14 @@ def plan_native_merge(
         except (ValueError, KeyError, OSError, TypeError) as exc:
             plan.conflicts.append(f"{root.name}: Invalid replacement adjudication: {exc}")
     for slot in plan.slots:
+        for candidate in slot.candidates:
+            decision = slot.attempt_adjudications.get(str(candidate.trial["id"]))
+            if decision:
+                checksum = hashlib.sha256(candidate.path.read_bytes()).hexdigest()
+                if checksum != decision["result_sha256"]:
+                    plan.conflicts.append("Adjudicated candidate evidence changed")
+                    continue
+                candidate.validity = "engineering"
         _select(slot, plan)
     # Hashes cover evidence and configs, without copying private content into metadata.
     plan.fingerprints = fingerprint_inputs([original, *recoveries])
@@ -484,18 +492,23 @@ def _add_recovery(
         if key not in by_anchor:
             raise ValueError(f"Approved slot not uniquely anchored in original run: {key}")
         slot = by_anchor[key]
-        slot.original_classification = {
-            "category": approved_slot.failure_classification.category.value,
-            "reason": approved_slot.failure_classification.reason,
-            "phase": approved_slot.failure_classification.phase,
-            "evidence": approved_slot.failure_classification.evidence,
-        }
-        slot.adjudicated_classification = {
-            "category": adjudicated.category.value,
-            "reason": adjudicated.reason,
-            "phase": adjudicated.phase,
-            "evidence": adjudicated.evidence,
-        }
+        if manifest.metadata.get("approvals"):
+            from harbor_agent_infra.recovery.claims import approval_for
+
+            approval = approval_for(manifest, approved_slot)
+            trial_id = approval["trial_id"]
+            entry = {
+                **approval,
+                "original_classification": approved_slot.to_dict()["failure_classification"],
+                "adjudicated_classification": {
+                    "category": adjudicated.category.value, "reason": adjudicated.reason,
+                    "phase": adjudicated.phase, "evidence": adjudicated.evidence,
+                },
+            }
+            previous = slot.attempt_adjudications.get(trial_id)
+            if previous is not None and previous != entry:
+                raise ValueError("Conflicting adjudications for the same Trial")
+            slot.attempt_adjudications[trial_id] = entry
         outcome = outcomes.get(approved_slot.slot_id)
         if outcome is None:
             raise ValueError("Missing approved slot outcome")
@@ -614,10 +627,7 @@ def _select(slot: SlotPlan, plan: NativeMergePlan) -> None:
         return
     slot.substitution_count += len(fresh)
     validity, _ = assessment(slot.original_path, slot.original_trial)
-    if (
-        validity == "review"
-        and (slot.adjudicated_classification or {}).get("category") == "engineering"
-    ):
+    if str(slot.original_trial["id"]) in slot.attempt_adjudications:
         validity = "engineering"
     if any(d["trial_id"] == slot.original_trial["id"]
            for d in slot.replacement_adjudications):

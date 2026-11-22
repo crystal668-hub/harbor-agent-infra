@@ -27,7 +27,9 @@ RUN 也可传 run-artifacts/formal/<run-id> 或该运行中的 jobs/<job> 路径
 评分首次调用及后续修复统一写入 Trial 旁的 `attempt-ledger.json`；评分修复最多追加两次，
 耗尽后写入 `protocol_zero` 并计 0 分，原生异常和 reward 不被改写。该规则与正式轮和 timeout-rerun 共用。
 没有评分调用证据的中断终答可首次评分；首次失败后必须提供 `scoring-review.json` 人工批准，
-不会因重复 resume 自动追加调用。历史 resume 未记录完整次数时保持待审，不猜测已用次数。
+每次评分修复各需绑定当前 `budget_used` 的新批准；第一次修复失败后重新待审，不因重复 resume
+自动追加调用。成功修复的有效分数由统一投影进入代表和 Job 汇总，原始失败结果保留。
+旧评分记录的历史迁移不在本次支持范围，验收使用新账本。
 
 Harbor Job.create 会清理缺少 result.json 的目录，因此 resume 先盘点和评分，再清理确认无答案的
 中断现场，最后交给 Harbor 运行。重跑的新 Trial 名称与 UUID 由 Harbor 生成；已有原生 Job 身份保留。

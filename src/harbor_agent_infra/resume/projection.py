@@ -14,6 +14,11 @@ from harbor.utils.pass_at_k import compute_pass_at_k_by_evals
 
 from harbor_agent_infra.harbor.run import RunEventSink, _score_summary
 from harbor_agent_infra.harness_runner import harness_runner_for
+from harbor_agent_infra.recovery.resolution import (
+    apply_effective_reward,
+    project_record_score,
+    record_is_closed,
+)
 from harbor_agent_infra.resume.answers import final_answer
 from harbor_agent_infra.resume.context import ResumeContext
 from harbor_agent_infra.resume.io import read_journal, read_object, write_object
@@ -77,27 +82,19 @@ def _record(sink, context, item):
         or repaired_domain(item.directory)
         or saved_score(item.directory, item.task_name)
     )
-    from harbor_agent_infra.recovery.resolution import is_protocol_zero
-
     native_trial_result = result.model_dump(mode="json")
-    reward_disposition = None
-    if is_protocol_zero(domain):
-        from harbor.models.verifier.result import VerifierResult
-
-        from harbor_agent_infra.recovery.resolution import apply_effective_reward
-
-        result_dump, reward_disposition = apply_effective_reward(native_trial_result, domain)
-        result = type(result).model_validate(result_dump)
-        result.verifier_result = VerifierResult(rewards={"vgb_score": 0.0, "reward": 0.0})
-    if (
-        domain
-        and domain.get("scoring_source") != "protocol_zero"
-        and (
-            not result.verifier_result
-            or result.verifier_result.rewards.get("vgb_score") != domain["scores"]["score"]
-        )
+    result_dump, reward_disposition = apply_effective_reward(native_trial_result, domain)
+    result = type(result).model_validate(result_dump)
+    if domain and (
+        not result.verifier_result
+        or result.verifier_result.rewards.get("vgb_score") != domain["scores"]["score"]
     ):
         raise ValueError("Native reward differs from scoring artifact")
+    if terminal_time is None and domain:
+        closed_at = (domain.get("scoring_evidence") or {}).get("finished_at")
+        if closed_at:
+            terminal_time = datetime.fromisoformat(closed_at)
+            event.timestamp = terminal_time
     if path.exists():
         old = read_object(path)
         if (
@@ -151,13 +148,13 @@ def _record(sink, context, item):
             projected.pop(key, None)
         record.update({**projected, "raw": {**record["raw"], **projected["raw"]}})
         record["vgb_domain_result"] = domain
-        if is_protocol_zero(domain):
-            record["effective_reward"] = 0.0
-            record["score_source"] = "protocol_zero"
-            record["effective_reward_disposition"] = reward_disposition
+        record["trial_result"] = result.model_dump(mode="json")
+        if reward_disposition:
             record.setdefault("raw", {})["harbor_trial_result"] = native_trial_result
-            record.setdefault("raw", {})["source_harbor_trial_result"] = native_trial_result
-            record["trial_result"] = result.model_dump(mode="json")
+            record["raw"]["source_harbor_trial_result"] = native_trial_result
+            record["trial_result"] = native_trial_result
+        record["execution_validity"] = "valid"
+        project_record_score(record)
     record["task_id"] = item.task_name.split("__", 1)[1]
     attempt = {
         "trial_id": str(result.id),
@@ -217,24 +214,16 @@ def synchronize(context: ResumeContext) -> bool:
         for item in items:
             if item.action not in {"keep", "keep_failed"}:
                 continue
-            result = item.result
-            from harbor_agent_infra.recovery.resolution import protocol_domain
-
-            native_path = item.directory / (
-                "result.json"
-                if (item.directory / "result.json").exists()
-                else "resume-checkpoint.json"
-            )
-            if protocol_domain(native_path, read_object(native_path)):
-                from harbor.models.verifier.result import VerifierResult
-
-                result = result.model_copy(deep=True)
-                result.verifier_result = VerifierResult(rewards={"vgb_score": 0.0, "reward": 0.0})
+            row = next(r for r in records
+                       if r["group_id"] == group and r["task_name"] == item.task_name)
+            result = type(item.result).model_validate(row["trial_result"])
             terminal.append(result)
         pending = len(items) - len(terminal)
         stats = JobStats.from_trial_results(terminal, n_total_trials=len(items))
-        status = "pending" if pending else "failed" if stats.n_errored_trials else "completed"
         rows = [r for r in records if r["group_id"] == group]
+        status = "pending" if pending else (
+            "completed" if all(record_is_closed(row) for row in rows) else "failed"
+        )
         summaries[group] = {
             **_score_summary(rows),
             "status": status,
@@ -272,7 +261,7 @@ def synchronize(context: ResumeContext) -> bool:
                 if pending:
                     native.finished_at = None
                 native.updated_at = max(
-                    (r.finished_at for r in terminal), default=native.started_at
+                    (r.finished_at for r in terminal if r.finished_at), default=native.started_at
                 )
                 write_object(path, native.model_dump(mode="json", exclude={"trial_results"}))
             native_groups[group] = {
@@ -288,8 +277,7 @@ def synchronize(context: ResumeContext) -> bool:
         "partial"
         if remaining
         or any(
-            (r.get("failure_mode") and not (r.get("vgb_domain_result") or {}).get("closed"))
-            or not r.get("scored")
+            not record_is_closed(r)
             for r in records
         )
         else "completed"

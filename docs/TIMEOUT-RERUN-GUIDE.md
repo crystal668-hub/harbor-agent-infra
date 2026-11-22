@@ -89,7 +89,8 @@ action=hold仅隔离该项，不能授权重跑或把文本计为有效成绩。
 `action=score_repair`、`category=engineering`、`execution_validity=valid`，绑定 Trial/task、
 原生结果/条件 SHA、`answer_sha256`、`budget_used`、`budget_limit=2` 及授权/原因/批准ID。
 字段生成见恢复手册的 `trial_binding()`；答案哈希采用 recovery/ledger.py 的 `digest(answer.text)`。
-已批准的评分修复最多执行两次，不重新执行 Agent；评分首次调用和修复次数统一写入
+评分修复最多追加两次，每次需要独立批准 ID 和当前 `budget_used`；首次修复失败返回待审，
+第二次须重新批准，不重新执行 Agent。评分首次调用和修复次数统一写入
 Trial 旁的 `attempt-ledger.json`，同时保留兼容的 timeout-scoring-repair.json，原始执行异常与计时保留。
 正常 AgentTimeoutError、能力失败、第三次工程尝试仍失败或评分修复耗尽均计协议零分，
 保留具体原因，不能表述为官方 verifier 成功评分。
