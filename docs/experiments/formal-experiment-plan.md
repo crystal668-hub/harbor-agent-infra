@@ -2,7 +2,7 @@
 **制定日期**：2026-10-14
 **文档类型**：实验方案与协议（持续维护）
 **配置核对日期**：2026-11-12（Asia/Shanghai）
-**状态**：repeat1的2h正式轮与12h超时补跑合并轮均已发布为独立评价口径；repeat2的2h正式轮和12h超时补跑合并轮均完成16/16组、1120/1120计分。repeat3的2h正式矩阵中Claude Code四组与Codex四组均已验收；Codex × DeepSeek按用户裁决完成两批恢复合并并以70/70计分结案，保留4项原生执行错误及4项能力零分。Hermes × GPT已完成会话恢复、summary与最终验收，保留1项原生Verifier错误；Hermes其余三组继续按GPT → Claude → Qwen → DeepSeek顺序推进。OpenClaw Repeat3尚未启动。repeat3的12h补跑待正式轮结束后按超时清单另行冻结。证据见第14节及本机`run-artifacts/formal/`。
+**状态**：repeat1、repeat2、repeat3正式矩阵均已完成16/16组验收，总计48/48组。OpenClaw四组Repeat3均采用merged代表快照；DeepSeek、GPT原生官方70/70评分，Qwen与Claude各67项官方评分加3项人工零分，均70/70计分；原生异常与历史恢复尝试完整保留。Repeat3的38项12h补跑已于2026-11-22正式合并并验收，独立加时视图16/16组、1120/1120计分；2h正式轮与12h修订结果分别保留。证据见第14节。
 **初稿 Git 基线**：74e2b2e；后续条件变更在对应章节注明，不将初稿基线视为当前部署。
 
 维护规则：参数变化须在原章节记录日期、旧值/新值、证据及适用范围；历史运行仍使用其冻结条件。
@@ -711,8 +711,8 @@ uv run --locked --python 3.12 hai summary \
 
 ## 14. 实验进度与分 track 得分台账
 
-**最后核对日期**：2026-11-16（完成Codex Repeat3四组验收）。第一阶段共 48 个正式2h子实验（harness × model × repeat），仅统计 `skills_off`。
-当前已验收40/48个子实验：repeat1和repeat2各16个组合；repeat3的Claude Code与Codex各四组已验收。Codex × DeepSeek保留4项原生执行错误，相关能力零分已按用户裁定纳入70/70正式计分；Hermes与OpenClaw的repeat3尚未启动。Repeat2的16份代表快照1120/1120计分。
+**最后核对日期**：2026-11-22（完成Repeat3加时轮正式合并、最终验收及补跑token恢复；16行加时结果已登记）。第一阶段共48个正式2h子实验（harness × model × repeat），仅统计`skills_off`。
+当前已验收48/48个正式子实验：repeat1、repeat2、repeat3各16个组合。OpenClaw四组Repeat3均已合并验收，DeepSeek A006第二轮官方得分0.5；Claude A018两次恢复后按用户能力失败裁定计0分，不再恢复。各轮代表快照每组70/70计分；历史冻结视图及加时口径独立保留。
 Repeat1并列展示两套VGB RC迁移视图，按70题目标清单投影为Advanced 19题与Basic 51题。
 历史执行及人工评分来源保留在第14.5节，当前分数由第14.7节的迁移产物核对。
 
@@ -727,6 +727,8 @@ Repeat1并列展示两套VGB RC迁移视图，按70题目标清单投影为Advan
 - 平均token用量按每个入选slot的 input + output tokens 求均值，并标注已知计数/70；Harbor 的 input token 已包含 cache token，不重复相加。缺少token计数的slot不按0处理，覆盖不全时仅对已知值求均值并显示覆盖数。
 - 每次更新保留来源与审核证据；分数由`hai summary`的`run_track`核对，不使用混合track均分替代，也不在两种评价口径之间混算。
 
+2026-11-19元数据复核：按Repeat3→Repeat2→Repeat1检查全部已验收2h视图及Repeat1/2已验收12h视图，共80份快照、5600个代表视图项（含跨口径重复Trial）。22个不同Trial的token用量可从保存的会话/轨迹恢复，作用于25个视图项；15个不同Hermes Trial无可恢复用量证据，仍保留未知。各表token均值与覆盖数已更新；计时统计未发现缺项，平均用时不变。两项Repeat1历史Trial仍缺准确Agent阶段起止时钟，现有生命周期计时含已注明的历史重建证据，不冒充新恢复的Agent时钟。为保持正在运行的Repeat3加时轮源哈希不变，12份有修复的快照发布为独立元数据视图，其他68份继续引用原快照；原始评分、选样和冻结源不改写。各表当前元数据统计入口及剩余缺失见[完整复核记录](../audit/2026-11-19-audit-final-slot-metadata-restoration.md)。
+
 ### 14.2 Repeat 1：VGB 1.0.0rc1 任务集双口径视图
 
 两表均采用RC目标任务集70题（Advanced 19、Basic 51），分数投影自0.10.0历史执行，
@@ -740,11 +742,11 @@ Repeat1并列展示两套VGB RC迁移视图，按70题目标清单投影为Advan
 | Harness | Model | 进度 | Advanced：计分样本 / 19；均分 | Basic：计分样本 / 51；均分 | 平均用时（分钟/slot） | 平均token（input+output/slot；覆盖/70） |
 | --- | --- | --- | --- | --- | ---: | ---: |
 | Claude Code | DeepSeek | 已验收 | 19 / 19；38.65 | 51 / 51；62.61 | 20.29 | 997,465（70/70） |
-| Claude Code | Qwen | 已验收 | 19 / 19；37.52 | 51 / 51；82.77 | 54.11 | 3,892,592（69/70） |
+| Claude Code | Qwen | 已验收 | 19 / 19；37.52 | 51 / 51；82.77 | 54.11 | 4,010,725（70/70） |
 | Claude Code | GPT | 已验收 | 19 / 19；72.78 | 51 / 51；88.57 | 14.40 | 805,522（70/70） |
 | Claude Code | Claude | 已验收 | 19 / 19；63.88 | 51 / 51；85.90 | 4.09 | 237,038（70/70） |
 | Codex | DeepSeek | 已验收 | 19 / 19；28.93 | 51 / 51；69.77 | 12.45 | 1,065,513（70/70） |
-| Codex | Qwen | 已验收 | 19 / 19；58.35 | 51 / 51；88.65 | 43.24 | 3,378,187（69/70） |
+| Codex | Qwen | 已验收 | 19 / 19；58.35 | 51 / 51；88.65 | 43.24 | 3,360,832（70/70） |
 | Codex | GPT | 已验收 | 19 / 19；64.83 | 51 / 51；90.81 | 4.89 | 959,159（70/70） |
 | Codex | Claude | 已验收 | 19 / 19；71.46 | 51 / 51；88.68 | 4.43 | 259,349（70/70） |
 | Hermes | DeepSeek | 已验收 | 19 / 19；51.65 | 51 / 51；75.31 | 8.73 | 456,324（69/70） |
@@ -752,8 +754,8 @@ Repeat1并列展示两套VGB RC迁移视图，按70题目标清单投影为Advan
 | Hermes | GPT | 已验收 | 19 / 19；64.30 | 51 / 51；90.51 | 5.45 | 451,415（70/70） |
 | Hermes | Claude | 已验收 | 19 / 19；68.04 | 51 / 51；86.96 | 5.98 | 297,967（69/70） |
 | OpenClaw | DeepSeek | 已验收 | 19 / 19；36.54 | 51 / 51；61.16 | 11.23 | 1,608,871（70/70） |
-| OpenClaw | Qwen | 已验收 | 19 / 19；40.05 | 51 / 51；90.06 | 35.36 | 3,848,243（65/70） |
-| OpenClaw | GPT | 已验收 | 19 / 19；66.77 | 51 / 51；88.79 | 6.72 | 680,269（69/70） |
+| OpenClaw | Qwen | 已验收 | 19 / 19；40.05 | 51 / 51；90.06 | 35.36 | 4,740,008（70/70） |
+| OpenClaw | GPT | 已验收 | 19 / 19；66.77 | 51 / 51；88.79 | 6.72 | 695,983（70/70） |
 | OpenClaw | Claude | 已验收 | 19 / 19；66.22 | 51 / 51；91.41 | 5.89 | 427,273（70/70） |
 
 跨组合Advanced均分55.10、Basic均分82.61。
@@ -770,7 +772,7 @@ Repeat1并列展示两套VGB RC迁移视图，按70题目标清单投影为Advan
 | Claude Code | GPT | 已验收 | 19 / 19；72.78 | 51 / 51；88.57 | 14.40 | 805,522（70/70） |
 | Claude Code | Claude | 已验收 | 19 / 19；63.88 | 51 / 51；85.90 | 4.09 | 237,038（70/70） |
 | Codex | DeepSeek | 已验收 | 19 / 19；28.93 | 51 / 51；71.53 | 12.63 | 1,121,963（70/70） |
-| Codex | Qwen | 已验收 | 19 / 19；68.14 | 51 / 51；90.80 | 47.23 | 4,412,821（69/70） |
+| Codex | Qwen | 已验收 | 19 / 19；68.14 | 51 / 51；90.80 | 47.23 | 4,380,686（70/70） |
 | Codex | GPT | 已验收 | 19 / 19；64.83 | 51 / 51；90.81 | 4.89 | 959,159（70/70） |
 | Codex | Claude | 已验收 | 19 / 19；71.46 | 51 / 51；88.68 | 4.43 | 259,349（70/70） |
 | Hermes | DeepSeek | 已验收 | 19 / 19；51.65 | 51 / 51；75.31 | 8.82 | 503,293（70/70） |
@@ -779,7 +781,7 @@ Repeat1并列展示两套VGB RC迁移视图，按70题目标清单投影为Advan
 | Hermes | Claude | 已验收 | 19 / 19；68.04 | 51 / 51；86.96 | 5.98 | 297,967（69/70） |
 | OpenClaw | DeepSeek | 已验收 | 19 / 19；36.54 | 51 / 51；61.16 | 11.23 | 1,608,871（70/70） |
 | OpenClaw | Qwen | 已验收 | 19 / 19；45.31 | 51 / 51；90.06 | 36.54 | 5,918,779（70/70） |
-| OpenClaw | GPT | 已验收 | 19 / 19；66.77 | 51 / 51；88.79 | 6.72 | 680,269（69/70） |
+| OpenClaw | GPT | 已验收 | 19 / 19；66.77 | 51 / 51；88.79 | 6.72 | 695,983（70/70） |
 | OpenClaw | Claude | 已验收 | 19 / 19；66.22 | 51 / 51；91.41 | 5.89 | 427,273（70/70） |
 
 本合并口径跨组合Advanced均分58.92、Basic均分83.38；两份报告入口见run-artifacts/formal/CURRENT.md。
@@ -803,9 +805,9 @@ Repeat1并列展示两套VGB RC迁移视图，按70题目标清单投影为Advan
 | Hermes | GPT | 已验收 | 19 / 19；69.51 | 51 / 51；88.83 | 4.80 | 409,669（70/70） |
 | Hermes | Claude | 已验收 | 19 / 19；66.03 | 51 / 51；89.92 | 9.08 | 307,502（66/70） |
 | OpenClaw | DeepSeek | 已验收 | 19 / 19；39.56 | 51 / 51；63.02 | 11.05 | 1,291,868（70/70） |
-| OpenClaw | Qwen | 已验收 | 19 / 19；53.92 | 51 / 51；86.16 | 30.30 | 2,784,665（66/70） |
+| OpenClaw | Qwen | 已验收 | 19 / 19；53.92 | 51 / 51；86.16 | 30.30 | 3,761,524（70/70） |
 | OpenClaw | GPT | 已验收 | 19 / 19；64.75 | 51 / 51；90.36 | 4.26 | 600,477（70/70） |
-| OpenClaw | Claude | 已验收 | 19 / 19；61.24 | 51 / 51；89.56 | 7.22 | 518,586（69/70） |
+| OpenClaw | Claude | 已验收 | 19 / 19；61.24 | 51 / 51；89.56 | 7.22 | 679,380（70/70） |
 
 前两组各70个唯一slot和70份原生Trial结果，hai audit均无工程/评分故障；全部异常为
 AgentTimeoutError。普通恢复不批准替代，16个超时slot留待后续独立加时轮。
@@ -985,11 +987,11 @@ VGB 1.0.0rc1任务身份一致，分轨为19项Advanced与51项Basic。发布报
 | Codex | GPT | 已验收 | 19 / 19；57.34 | 51 / 51；88.93 | 4.98 | 888,913（70/70） |
 | Codex | Claude | 已验收 | 19 / 19；70.64 | 51 / 51；85.29 | 6.55 | 244,076（70/70） |
 | Hermes | DeepSeek | 已验收 | 19 / 19；64.18 | 51 / 51；75.05 | 10.18 | 718,067（70/70） |
-| Hermes | Qwen | 已验收 | 19 / 19；59.89 | 51 / 51；80.63 | 46.25 | 1,884,839（69/70） |
+| Hermes | Qwen | 已验收 | 19 / 19；59.89 | 51 / 51；80.63 | 46.25 | 2,064,790（70/70） |
 | Hermes | GPT | 已验收 | 19 / 19；69.51 | 51 / 51；88.83 | 4.80 | 409,669（70/70） |
 | Hermes | Claude | 已验收 | 19 / 19；71.29 | 51 / 51；89.92 | 8.76 | 350,794（68/70） |
 | OpenClaw | DeepSeek | 已验收 | 19 / 19；39.56 | 51 / 51；63.02 | 11.05 | 1,291,868（70/70） |
-| OpenClaw | Qwen | 已验收 | 19 / 19；58.22 | 51 / 51；86.16 | 27.30 | 2,764,573（67/70） |
+| OpenClaw | Qwen | 已验收 | 19 / 19；58.22 | 51 / 51；86.16 | 27.30 | 3,722,396（70/70） |
 | OpenClaw | GPT | 已验收 | 19 / 19；64.75 | 51 / 51；90.36 | 4.26 | 600,477（70/70） |
 | OpenClaw | Claude | 已验收 | 19 / 19；63.87 | 51 / 51；89.56 | 8.22 | 788,263（70/70） |
 
@@ -1037,7 +1039,21 @@ Codex × DeepSeek、GPT、Claude、Qwen。Codex四组在实际启动前均保持
 
 2026-11-16：Codex × DeepSeek 的batch1、batch2均已结束。用户将Basic 005、013、027按能力失败各计0；Advanced 018在两次批准恢复均以HTTP 429失败、替代额度耗尽后按能力失败计0且不再恢复。正式合并快照`codex-deepseek-repeat3-merged`保留65项原始代表、选入5项恢复代表，70/70计分；Advanced均分50.23、Basic均分67.30、整体均分62.67。原生执行错误4项保留，恢复尝试和授权证据未改写。发布后audit仍将三项未输出答案按底层`VgbVerifierError`列为scoring/pending-review建议；它们均有哈希绑定的能力零分裁决，不构成未评分缺口或新增恢复批准。验收证据见[Codex × DeepSeek Repeat3验收记录](../acceptance/2026-11-16-acceptance-repeat3-codex-deepseek.md)。
 
-2026-11-16 12:35（上海）：按用户指定顺序将Hermes Repeat3队列改为GPT → Claude → Qwen → DeepSeek，并通过tmux session`harbor-repeat3-hermes-20261116`启动。GPT正式run`hermes-openai-repeat3`于15:17以exit 0结束；Basic 051原始Verifier导出解析失败，后按保存的Hermes session恢复并由官方VGB评分为0.924。16:30完成该组summary与最终验收，70项计分、保留1项原生`VgbVerifierError`。Claude正式run`hermes-anthropic-repeat3`随后启动，当前运行中；Qwen与DeepSeek保持排队。会话恢复证据见[Basic 051恢复审计](../audit/2026-11-16-audit-hermes-openai-basic051-session-recovery.md)，最终验收见[Hermes × GPT Repeat3验收记录](../acceptance/2026-11-16-acceptance-repeat3-hermes-openai.md)。队列及启动清单位于本机`logs/formal-experiments/hermes-repeat3-sequence-20261116.{sh,launch.json}`，队列日志记录每组派发与结果。
+2026-11-16 12:35（上海）：按用户指定顺序将Hermes Repeat3队列改为GPT → Claude → Qwen → DeepSeek，并通过tmux session`harbor-repeat3-hermes-20261116`启动。GPT正式run`hermes-openai-repeat3`于15:17以exit 0结束；Basic 051原始Verifier导出解析失败，后按保存的Hermes session恢复并由官方VGB评分为0.924。16:30完成该组summary与最终验收，70项计分、保留1项原生`VgbVerifierError`。Claude正式run`hermes-anthropic-repeat3`随后启动；在该次记录时Claude运行中，Qwen与DeepSeek排队。会话恢复证据见[Basic 051恢复审计](../audit/2026-11-16-audit-hermes-openai-basic051-session-recovery.md)，最终验收见[Hermes × GPT Repeat3验收记录](../acceptance/2026-11-16-acceptance-repeat3-hermes-openai.md)。队列及启动清单位于本机`logs/formal-experiments/hermes-repeat3-sequence-20261116.{sh,launch.json}`，队列日志记录每组派发与结果。
+
+2026-11-16 22:32（上海）：Hermes × Claude于19:19以exit 0结束，70个唯一slot均为原生官方VGB评分；`hai audit`检出0个失败和待审项，Trial reward、VGB产物与根结果70/70逐项一致。`hai summary`为Advanced 19/19（均分75.52）、Basic 51/51（均分88.92）、整体均分85.28；正式轮已验收，见[Hermes × Claude Repeat3审核与验收](../acceptance/2026-11-16-acceptance-repeat3-hermes-claude.md)。Qwen于19:19启动，截至本次核对仍在运行；DeepSeek未启动、保持排队。本次没有Agent重跑或重新评分。
+
+2026-11-17 19:53（上海）：Hermes × Qwen Repeat3于18:46结束，70个Trial终态、9项原生执行错误。人工核验确认7项为正常7200秒`AgentTimeoutError`，按正式轮协议计0；另2项`NonZeroAgentExitCodeError`均在Hermes输出完整最终答案后达到`max_iterations_reached(90/90)`，Harbor记录命令exit 1，Verifier已生成原生评分：Advanced 019为0.0、Advanced 017为1.0。按用户裁定纳入评分，正式`hai summary`为70/70，Advanced均分59.03、Basic均分78.35、整体均分73.11；平均用时40.17分钟/slot，token覆盖70/70。9项生命周期错误仍保留；事后`hai audit`列9项待审、无批准恢复，不覆盖评分裁定。正式轮已验收，见[Hermes × Qwen Repeat3最终验收](../acceptance/2026-11-17-acceptance-repeat3-hermes-qwen.md)。Hermes × DeepSeek于11月18日00:35退出0，完成70/70原生评分、无执行错误并通过audit，正式轮已验收，见[Hermes × DeepSeek Repeat3最终验收](../acceptance/2026-11-18-acceptance-repeat3-hermes-deepseek.md)。本次未重跑Agent或Verifier。
+
+2026-11-18 11:20（上海）：用户批准OpenClaw × DeepSeek/GPT五项未评分slot各作首次恢复：DeepSeek A006/B015/B016、GPT A015/A017。按冻结Job、模型和镜像生成两份审核版manifest，`hai recover --dry-run`分别核准3项和2项。OpenClaw四组正式队列仍在运行；恢复不会自动接续，须待当前队列结束后按用户后续逐项指示启动。自动audit manifest与正式结果未改写，恢复输出目录尚不存在。批准及调度边界见[OpenClaw Repeat3失败审计](../audit/2026-11-18-audit-openclaw-repeat3-deepseek-gpt.md)。
+
+2026-11-19：OpenClaw × Qwen Repeat3于13:41（上海）结束，70项终态。用户裁定Advanced 012为正常7200秒超时，按哈希绑定的`baseline_score_dispositions`计0分、无需恢复；Advanced 001、006、016、018、019各批准首次恢复，加入下一轮计划，等待用户明确启动，不设置等待器。当前65/70计分（64项VGB评分、1项协议零分），5项未评分，尚未验收；表中均分仅覆盖当前计分项。审核manifest已补齐原始audit缺失的Trial身份，`hai recover --dry-run`核准5项，未执行恢复；人工执行门禁覆盖不改变技术根因判断。证据：[评分授权](../../run-artifacts/formal/openclaw-qwen-repeat3/operator-scoring-authorization-20261119.json)、[恢复批准](../../run-artifacts/formal/openclaw-qwen-repeat3/operator-recovery-approval-20261119.json)、[审核版manifest](../../run-artifacts/audit/openclaw-qwen-repeat3-20261119/operator-approved-recovery-manifest.json)。
+
+2026-11-19首次恢复已全部结束：按用户裁定，7项官方评分（含0分）及Qwen A016/A019两项7200秒超时协议零分合计9项成功；仅DeepSeek A006、Claude A018两项未评分。第二轮审核清单各1项，冻结配置dry-run通过；用户随后明确要求并行启动，两项已于20:18（上海）同时进入第2/2次恢复，首检两个进程和容器均运行。四组均未发布正式合并验收。详见[首次恢复最终裁定表](../plan/2026-11-19-plan-openclaw-repeat3-recovery-sequence.md#首次恢复最终裁定2026-11-19)。
+
+2026-11-19：OpenClaw × GPT与Qwen已执行`hai merge`并完成最终验收，各70/70计分，分别选入2项和5项恢复代表。GPT为70项官方评分、无代表执行错误；Qwen为67项官方评分及A012/A016/A019三项正常7200秒超时协议零分，保留4项代表执行错误。Qwen A006官方0分已按人工裁定确认恢复成功，事后audit的1项历史异常不再恢复。两组分轨均分、代表耗时与token覆盖已登记下表；正式统计仅使用merged快照。详见[GPT与Qwen合并验收](../acceptance/2026-11-19-acceptance-repeat3-openclaw-gpt-qwen.md)。
+
+2026-11-19最终结案：DeepSeek A006第二轮恢复官方评分0.5；Claude A018第二轮再次120秒模型空闲超时、无完整终答，用户最终裁定能力失败、可评分0分且不再恢复。两组均实际完成`hai merge`和逐项验收，70/70计分；DeepSeek选入3项恢复代表、无代表执行错误，Claude选入1项恢复代表，67项官方评分与A006/A011协议零分、A018能力零分合计70项计分，保留3项代表执行错误。台账表格如下；正式矩阵总进度48/48组。详见[DeepSeek与Claude合并验收](../acceptance/2026-11-19-acceptance-repeat3-openclaw-deepseek-claude.md)。
 
 | Harness | Model | 进度 | Advanced：计分样本 / 19；均分 | Basic：计分样本 / 51；均分 | 平均用时（分钟/slot） | 平均token（input+output/slot；覆盖/70） |
 | --- | --- | --- | --- | --- | ---: | ---: |
@@ -1046,40 +1062,69 @@ Codex × DeepSeek、GPT、Claude、Qwen。Codex四组在实际启动前均保持
 | Claude Code | GPT | 已验收 | 19 / 19；70.60 | 51 / 51；90.32 | 5.64 | 646,783（70/70） |
 | Claude Code | Claude | 已验收 | 19 / 19；73.38 | 51 / 51；87.06 | 6.98 | 271,702（70/70） |
 | Codex | DeepSeek | 已验收 | 19 / 19；50.23 | 51 / 51；67.30 | 14.60 | 954,905（70/70） |
-| Codex | Qwen | 已验收 | 19 / 19；37.78 | 51 / 51；83.37 | 45.70 | 2,227,308（60/70） |
+| Codex | Qwen | 已验收 | 19 / 19；37.78 | 51 / 51；83.37 | 45.70 | 3,893,365（70/70） |
 | Codex | GPT | 已验收 | 19 / 19；60.22 | 51 / 51；89.56 | 3.39 | 783,588（70/70） |
 | Codex | Claude | 已验收 | 19 / 19；73.40 | 51 / 51；88.50 | 4.79 | 280,240（70/70） |
-| Hermes | DeepSeek | 未启动 | — | — | — | — |
-| Hermes | Qwen | 未启动 | — | — | — | — |
+| Hermes | DeepSeek | 已验收 | 19 / 19；49.93 | 51 / 51；71.69 | 9.65 | 399,027（70/70） |
+| Hermes | Qwen | 已验收 | 19 / 19；59.03 | 51 / 51；78.35 | 40.17 | 1,702,970（70/70） |
 | Hermes | GPT | 已验收 | 19 / 19；59.11 | 51 / 51；90.44 | 4.54 | 387,439（70/70） |
-| Hermes | Claude | 进行中 | — | — | — | — |
-| OpenClaw | DeepSeek | 未启动 | — | — | — | — |
-| OpenClaw | Qwen | 未启动 | — | — | — | — |
-| OpenClaw | GPT | 未启动 | — | — | — | — |
-| OpenClaw | Claude | 未启动 | — | — | — | — |
+| Hermes | Claude | 已验收 | 19 / 19；75.52 | 51 / 51；88.92 | 6.87 | 465,892（70/70） |
+| OpenClaw | DeepSeek | 已验收 | 19 / 19；35.47 | 51 / 51；63.70 | 11.15 | 1,522,139（70/70） |
+| OpenClaw | Qwen | 已验收 | 19 / 19；39.22 | 51 / 51；83.06 | 28.90 | 3,744,592（70/70） |
+| OpenClaw | GPT | 已验收 | 19 / 19；62.56 | 51 / 51；88.86 | 4.13 | 655,674（70/70） |
+| OpenClaw | Claude | 已验收 | 19 / 19；60.62 | 51 / 51；90.80 | 9.13 | 760,017（70/70） |
 
 #### 14.4.2 合并12h超时补跑轮
 
-尚未启动；成绩留空。
+2026-11-22：正式合并发布并完成最终验收，16/16组、1120/1120计分。
+冻结campaign的38项候选全部完成官方评分，其中27项非零分、11项有效零分；
+选入38项12h补跑代表，其余1082项沿用原代表，无deferred或待评分项。
+本视图为“原2h尝试 + 超时slot的12h补跑”，不作为统一单次12h实验，也不覆盖14.4.1正式2h基线。
+整体均分76.55，Advanced 304/304、均分58.91；Basic 816/816、均分83.12。
 
 | Harness | Model | 进度 | Advanced：计分样本 / 19；均分 | Basic：计分样本 / 51；均分 | 平均用时（分钟/slot） | 平均token（input+output/slot；覆盖/70） |
 | --- | --- | --- | --- | --- | ---: | ---: |
-| Claude Code | DeepSeek | 未启动 | — | — | — | — |
-| Claude Code | Qwen | 未启动 | — | — | — | — |
-| Claude Code | GPT | 未启动 | — | — | — | — |
-| Claude Code | Claude | 未启动 | — | — | — | — |
-| Codex | DeepSeek | 未启动 | — | — | — | — |
-| Codex | Qwen | 未启动 | — | — | — | — |
-| Codex | GPT | 未启动 | — | — | — | — |
-| Codex | Claude | 未启动 | — | — | — | — |
-| Hermes | DeepSeek | 未启动 | — | — | — | — |
-| Hermes | Qwen | 未启动 | — | — | — | — |
-| Hermes | GPT | 未启动 | — | — | — | — |
-| Hermes | Claude | 未启动 | — | — | — | — |
-| OpenClaw | DeepSeek | 未启动 | — | — | — | — |
-| OpenClaw | Qwen | 未启动 | — | — | — | — |
-| OpenClaw | GPT | 未启动 | — | — | — | — |
-| OpenClaw | Claude | 未启动 | — | — | — | — |
+| Claude Code | DeepSeek | 已验收 | 19 / 19；41.93 | 51 / 51；70.52 | 19.75 | 1,065,552（70/70） |
+| Claude Code | Qwen | 已验收 | 19 / 19；57.34 | 51 / 51；86.26 | 64.85 | 4,785,907（70/70） |
+| Claude Code | GPT | 已验收 | 19 / 19；70.60 | 51 / 51；90.32 | 5.64 | 646,783（70/70） |
+| Claude Code | Claude | 已验收 | 19 / 19；76.01 | 51 / 51；87.06 | 9.51 | 277,527（70/70） |
+| Codex | DeepSeek | 已验收 | 19 / 19；50.23 | 51 / 51；67.30 | 14.60 | 954,905（70/70） |
+| Codex | Qwen | 已验收 | 19 / 19；54.52 | 51 / 51；87.06 | 41.49 | 3,352,450（70/70） |
+| Codex | GPT | 已验收 | 19 / 19；60.22 | 51 / 51；89.56 | 3.39 | 783,588（70/70） |
+| Codex | Claude | 已验收 | 19 / 19；73.40 | 51 / 51；88.50 | 4.79 | 280,240（70/70） |
+| Hermes | DeepSeek | 已验收 | 19 / 19；49.93 | 51 / 51；71.69 | 9.65 | 399,027（70/70） |
+| Hermes | Qwen | 已验收 | 19 / 19；67.25 | 51 / 51；85.90 | 42.14 | 1,725,593（70/70） |
+| Hermes | GPT | 已验收 | 19 / 19；59.11 | 51 / 51；90.44 | 4.54 | 387,439（70/70） |
+| Hermes | Claude | 已验收 | 19 / 19；75.52 | 51 / 51；88.92 | 6.87 | 465,892（70/70） |
+| OpenClaw | DeepSeek | 已验收 | 19 / 19；35.47 | 51 / 51；63.70 | 11.15 | 1,522,139（70/70） |
+| OpenClaw | Qwen | 已验收 | 19 / 19；42.90 | 51 / 51；83.06 | 25.59 | 3,269,799（70/70） |
+| OpenClaw | GPT | 已验收 | 19 / 19；62.56 | 51 / 51；88.86 | 4.13 | 655,674（70/70） |
+| OpenClaw | Claude | 已验收 | 19 / 19；65.59 | 51 / 51；90.80 | 6.35 | 600,048（70/70） |
+
+统计入口为[最终验收选择清单](../../run-artifacts/formal/repeat3-timeout12h-20261122/accepted-selected-snapshots.json)，
+已逐组运行`hai audit`、并以`hai summary`复核16组与1120个唯一slot；
+根结果、分轨统计、最终Trial身份及38份替换原生结果SHA256一致。
+全部代表计时完整，缺失/无效均为0；时长仅统计所选代表，不累计失败重试。
+原2h结果、加时执行产物、审批与归档的失败尝试完整保留。
+
+已承接3项未替换代表此前恢复的token元数据，另从日志恢复本轮6次尝试的记录用量。
+其中OpenClaw Qwen A016最终代表恢复input 2,556,846、output 125,443、cache 2,396,800；
+排除1条CLI累计摘要，cache已包含在input内。最终38项补跑代表和1120项合并代表的
+input/output覆盖均完整；两次归档Claude Code仅恢复已记录input/output，cache未知；
+20次归档Codex网络协议桥失败无有效用量证据，不补0、不计入代表均值。
+所有恢复写入独立元数据视图，冻结源、原生失败记录及正式合并回执哈希均未改写。
+
+发布后保留11项原生生命周期异常；audit另列8项历史诊断建议，均已与有效官方评分或
+既有人工零分裁定逐项对账，属于已结案计分结果，无新增恢复授权或未评分缺口。
+OpenClaw Qwen A012最后补跑得分0.698；A016按人工能力失败接受已有官方parse-error 0分，继续保留异常。
+本轮64次尝试（含归档尝试）的累计耗时约84.02 Trial小时，仅用于消耗披露，不混入本表代表均值。
+
+[正式合并报告](../../run-artifacts/formal/repeat3-timeout12h-20261122/amendment-report.json)、
+[最终验收记录](../acceptance/2026-11-22-acceptance-repeat3-timeout12h.md)、
+[逐项验收证据](../../run-artifacts/audit/repeat3-timeout12h-completion-check-20261122/final-acceptance.json)、
+[token恢复依据](../../run-artifacts/audit/repeat3-timeout12h-completion-check-20261122/rerun-token-recovery.json)。
+执行中断、卷名迁移、恢复审批与尝试重置的历史过程见
+[Repeat3超时补跑计划及执行记录](2026-11-19-plan-repeat3-timeout12h.md)。
 
 ### 14.5 结果来源与后续更新
 
