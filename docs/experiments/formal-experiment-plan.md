@@ -484,11 +484,15 @@ CODEX_DEEPSEEK_BASE_URL=/deepseek/v1
    ```
 
 3. **准备配置并验证预装锁**:
+   2026-11-22 操作入口更新：旧配置更新脚本已按用户批准退役；按
+   [配置接口](../CONFIGURATION.md)直接维护 `configs/experiments/<subset>/<harness>/`
+   中的本地配置，显式绑定主工作区预装锁、四个执行镜像及完整任务清单。
+   仅更新新运行的准备方式，不改写历史冻结条件或结果。
+
    ```bash
-   uv run --locked --python 3.12 python scripts/update_experiment_configs.py
    bash scripts/run_formal_experiments.sh --subset open-generation --dry-run
    ```
-   配置更新器从主工作区预装锁写入四个执行镜像；矩阵预检必须通过。
+   矩阵预检必须通过。
 
 ### 9.2 执行阶段
 

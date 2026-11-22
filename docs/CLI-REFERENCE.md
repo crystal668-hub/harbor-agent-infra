@@ -166,13 +166,9 @@ bash scripts/run_formal_experiments.sh --subset open-generation --dry-run
 性质计算 repeat1 同名。配置仍选择 `configs/experiments/<subset>/<harness>/vgb-<model>.config.yaml`。
 已有目录直接报错，不隐式跳过或恢复。跨版本、子集或迁移口径的summary混合输入被拒绝。
 
-任务清单更新器从当前锁匹配的runtime读取完整ID：
-
-```bash
-uv run --locked --python 3.12 python -m scripts.update_phase1_tasks \
-  --runtime .vgb-runtime-1.0.0rc1/bin/python --lock runtime-lock.json \
-  --destination configs/experiments
-```
+2026-11-22 操作入口更新：专用配置更新脚本已按用户批准退役。本地子集配置按
+[配置接口](CONFIGURATION.md)与正式实验方案直接维护，完整任务 ID 必须匹配锁定 runtime。
+使用上面的矩阵 `--dry-run` 校验任务清单和预装锁；本次退役不改变历史冻结配置或结果。
 
 repeat1迁移命令不调用模型、不重评；输入selection显式绑定每个来源results哈希，
 2小时口径还绑定原补跑campaign manifest以恢复已批准的协议零分。

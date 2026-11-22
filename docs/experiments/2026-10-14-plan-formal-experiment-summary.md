@@ -189,6 +189,11 @@ experiment:
 ## 执行命令参考
 
 ### 准备环境
+
+2026-11-22 操作入口更新：旧配置更新脚本已按用户批准退役；步骤 3 改为按
+[配置接口](../CONFIGURATION.md)与现行正式方案维护本地配置，再运行矩阵预检。
+仅更新准备入口，历史冻结条件和结果不变。
+
 ```bash
 # 1. Python 环境
 uv python install 3.12.13
@@ -202,9 +207,8 @@ uv run --locked --python 3.12 python scripts/provision_vgb_runtime.py \
   --runtime-dir .vgb-runtime \
   --chemistry-prefix /path/to/vgb-crest
 
-# 3. Validate formal configs and preinstalled execution images
-uv run --locked --python 3.12 python scripts/update_experiment_configs.py
-bash scripts/run_formal_experiments.sh --dry-run
+# 3. Validate prepared subset configs and preinstalled execution images
+bash scripts/run_formal_experiments.sh --subset property-calculation --repeats 1 2 3 --dry-run
 
 # 4. 验证
 uv run hai doctor
@@ -293,7 +297,7 @@ uv run --locked hai view
 4. **人工审查**: 所有补跑必须经过人工审查批准
 5. **执行顺序**: 按 repeat 轮次串行调度，每轮覆盖 16 个组合；每个 Job 内并发 2 Trials
 6. **预装镜像**: 后续正式 run 固定使用主工作区 `runtime-lock.preinstalled.json` 和对应预装镜像；旧 run 保留冻结环境身份
-7. **单组声明**: 本地正式配置仅保留 `skills_off`，由 `scripts/update_experiment_configs.py` 维护
+7. **单组声明**: 本地正式配置仅保留 `skills_off`，按[配置接口](../CONFIGURATION.md)直接维护
 
 ---
 

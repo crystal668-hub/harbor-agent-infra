@@ -68,8 +68,9 @@ logs/formal-experiments/<harness>-<provider>-repeat<N>.log
 
 ## 3. 启动、监控与验收
 
-启动前检查配置、provider 配额、主机资源与输出目录；本地配置统一由
-`uv run --locked --python 3.12 python scripts/update_experiment_configs.py` 维护。
+2026-11-22 操作入口更新：旧配置更新和进度检查脚本已按用户批准退役；
+当前本地配置按[配置接口](../CONFIGURATION.md)与现行正式方案直接维护，
+启动前检查配置、provider 配额、主机资源与输出目录。此变更不改写历史冻结条件和结果。
 比较目标为固定时间下的系统能力：每 Trial 4 CPU / 6144 MB，Agent 7200 秒，Verifier 120 秒，
 思考强度 high，单 turn 输出请求上限 64,000 tokens。它不是每任务累计 token 预算。
 
@@ -79,7 +80,7 @@ uv run --locked --python 3.12 hai view
 ```
 
 监控完成数量、错误类型、CPU/内存/磁盘和 provider 配额。
-旧 `check_experiment_progress.sh` 仍采用组合级目录匹配，不作为 48 个原始 run 的完成验收依据。
+使用 Viewer 查看进度，不以组合级目录匹配代替 48 个原始 run 的完成验收。
 每个 run 结束后核对 Harbor Jobs/Trials、冻结协议、slot 台账、日志与评分产物，保全证据。
 正式结果应为 48 个原始 run、合计 3,408 个唯一预定 slots；未完成与 BLOCKED 单独说明。
 
@@ -91,7 +92,7 @@ uv run --locked --python 3.12 hai view
 [正式恢复约定](../plan/2026-10-15-plan-native-recovery-concurrency-merge.md)。
 
 **后续正式 run 固定使用主工作区 `runtime-lock.preinstalled.json` 与对应的预装执行镜像。**
-配置更新器写入绝对锁路径、`installation_mode: preinstalled` 和锁定 digest，
+本地配置须显式指定绝对锁路径、`installation_mode: preinstalled` 和锁定 digest，
 矩阵入口与 `hai run --formal-repeat` 都在派发前验证；任何不符直接拒绝启动。
 原始及恢复 run 保留原冻结环境身份，跨环境不自动替代。
 预装验收范围见[验收报告](../acceptance/2026-10-16-acceptance-preinstalled-harness.md)。
