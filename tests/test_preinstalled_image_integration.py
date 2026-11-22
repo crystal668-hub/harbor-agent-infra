@@ -15,8 +15,8 @@ from adapters.preinstalled_probe import shell_prefix
 from harbor_agent_infra.preparation.runtime_lock import load_runtime_lock
 from integrations.vgb.chemistry import PROBE_SOURCE as CHEMISTRY_PROBE
 from integrations.vgb.chemistry import read_chemistry_lock, validate_probe
-from scripts.build_preinstalled_image import require_idle_docker
-from scripts.verify_preinstalled_image import verify_image
+from scripts.setup.build_preinstalled_image import require_idle_docker
+from scripts.validation.verify_preinstalled_image import verify_image
 
 pytestmark = pytest.mark.integration
 NAMES = ("openclaw", "hermes", "codex", "claude-code")

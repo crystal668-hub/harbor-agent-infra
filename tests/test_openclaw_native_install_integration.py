@@ -19,7 +19,7 @@ async def _run_native_install() -> None:
     if os.environ.get("RUN_OPENCLAW_NATIVE_INSTALL") != "1":
         pytest.skip("set RUN_OPENCLAW_NATIVE_INSTALL=1 to run the networked npm install gate")
 
-    raw = yaml.safe_load(Path("scripts/fake-agent-job.yaml").read_text(encoding="utf-8"))
+    raw = yaml.safe_load(Path("scripts/validation/fake-agent-job.yaml").read_text(encoding="utf-8"))
     lock = load_runtime_lock(Path("runtime-lock.json"))
     task_root = Path(tempfile.mkdtemp(prefix="openclaw-native-task-"))
     shutil.copytree("tests/fixtures/fake-agent/task", task_root, dirs_exist_ok=True)

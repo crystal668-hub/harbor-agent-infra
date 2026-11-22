@@ -83,9 +83,9 @@ repeat1 状态复核证据：
 2. 显式只选择性质计算 repeat2，避免默认参数连带启动 repeat3；推荐先预览再交互启动：
 
    ```bash
-   bash scripts/run_formal_experiments.sh --subset property-calculation --repeats 2 --dry-run
+   bash scripts/experiments/run_formal_experiments.sh --subset property-calculation --repeats 2 --dry-run
    # 以下为未来执行命令；本轮未运行
-   bash scripts/run_formal_experiments_interactive.sh --subset property-calculation --repeats 2
+   bash scripts/experiments/run_formal_experiments_interactive.sh --subset property-calculation --repeats 2
    ```
 
 3. 按现有矩阵顺序执行：claude-code → codex → hermes → openclaw；每个 harness 内

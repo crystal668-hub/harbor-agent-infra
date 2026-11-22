@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from adapters import preinstalled_probe, runtime_patches
-from scripts.build_preinstalled_image import (
+from scripts.setup.build_preinstalled_image import (
     build_context,
     require_idle_docker,
     require_new_reference,
@@ -46,7 +46,7 @@ def test_installer_checks_download_against_locked_digest(
 
 def test_build_guard_refuses_to_compete_with_active_containers(monkeypatch):
     monkeypatch.setattr(
-        "scripts.build_preinstalled_image.subprocess.check_output", lambda *a, **kw: "id",
+        "scripts.setup.build_preinstalled_image.subprocess.check_output", lambda *a, **kw: "id",
     )
     with pytest.raises(RuntimeError, match="active containers"):
         require_idle_docker()
@@ -56,7 +56,7 @@ def test_build_guard_refuses_to_overwrite_an_existing_image(monkeypatch):
     from types import SimpleNamespace
 
     monkeypatch.setattr(
-        "scripts.build_preinstalled_image.subprocess.run",
+        "scripts.setup.build_preinstalled_image.subprocess.run",
         lambda *args, **kwargs: SimpleNamespace(returncode=0),
     )
     with pytest.raises(ValueError, match="already exists"):

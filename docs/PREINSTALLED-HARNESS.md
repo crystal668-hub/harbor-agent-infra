@@ -25,7 +25,7 @@ version、manifest_sha256；Hermes 额外记录 source_commit。确切版本和 
 使用独立工作区、Python 3.12 和 locked uv 环境。构建器拒绝在有活跃 Docker 容器时开始，
 避免与实验争用；为候选使用新名称和新输出位置，不覆盖运行中的镜像和配置。
 
-    uv run --locked --python 3.12 python scripts/build_preinstalled_image.py codex \
+    uv run --locked --python 3.12 python -m scripts.setup.build_preinstalled_image codex \
       --reference hai-candidate-codex --output-dir run-artifacts/temporary/preinstalled
 
 其他 harness 使用相同入口。--lock 可传入上一候选输出的锁，逐步加入其他执行镜像；
@@ -40,7 +40,7 @@ Hermes 还固定实际依赖和 PM 环境，并通过 HERMES_DISABLE_LAZY_INSTAL
 ## 离线验收
 
     LITELLM_LOCAL_MODEL_COST_MAP=True uv run --locked --python 3.12 \
-      python scripts/verify_preinstalled_image.py codex \
+      python -m scripts.validation.verify_preinstalled_image codex \
       --lock run-artifacts/temporary/preinstalled/codex-runtime-lock.json \
       --output-dir run-artifacts/temporary/preinstalled/codex-offline --concurrent 2
 
@@ -64,7 +64,7 @@ healthcheck 在 setup 前确认外网不可达。每次使用新证据目录，�
 experiment.agent.installation_mode 设置为 preinstalled，experiment.image 必须是该 harness 的
 执行镜像，不是父镜像；材料化、预检和运行证据使用相同身份。
 
-    uv run --locked --python 3.12 python scripts/prepare_preinstalled_run.py \
+    uv run --locked --python 3.12 python -m scripts.setup.prepare_preinstalled_run \
       examples/experiments/codex/vgb-gpt.config.yaml \
       --lock /absolute/path/to/candidate-runtime-lock.json \
       --output run-artifacts/temporary/preinstalled/codex-gpt.config.yaml \
@@ -80,7 +80,7 @@ experiment.agent.installation_mode 设置为 preinstalled，experiment.image 必
       --config run-artifacts/temporary/preinstalled/codex-gpt.config.yaml --group skills_off
 
 最后一条会启动真实验收并可能调用 provider/VGB，候选运行不写回正式实验。
-scripts/verify_preinstalled_matrix.py 用于单独的 provider/VGB 工程验收，支持 --harness / --provider
+scripts/validation/verify_preinstalled_matrix.py 用于单独的 provider/VGB 工程验收，支持 --harness / --provider
 子集；它会添加验收 instruction prefix，不能把结果当作原正式题面下的成绩。
 子集通过也不能代表完整矩阵。实验条件与化学要求分别引用
 [实验方案](experiments/formal-experiment-plan.md)、[化学配置](experiments/chemistry.md)。
@@ -95,7 +95,7 @@ scripts/verify_preinstalled_matrix.py 用于单独的 provider/VGB 工程验收�
 回滚须使用仍可用且匹配的代码、锁和镜像组合，不能假定已退役镜像可重新取得。
 setup 漂移应检查版本、路径和 manifest，不通过联网重装绕过；保留失败证据，不替换运行中的容器。
 
-实现入口：[build_preinstalled_image.py](../scripts/build_preinstalled_image.py)、
+实现入口：[build_preinstalled_image.py](../scripts/setup/build_preinstalled_image.py)、
 [preinstalled.py](../adapters/preinstalled.py)、[preinstalled_probe.py](../adapters/preinstalled_probe.py)。
 
 ## 镜像退役与运行锁清理

@@ -16,7 +16,7 @@ from harbor_agent_infra.harbor.task_materializer import TaskRuntimeSettings
 from harbor_agent_infra.preparation.experiments import expand_required
 from harbor_agent_infra.preparation.runtime_lock import load_runtime_lock
 from integrations.vgb.runtime import VgbRuntime
-from scripts.build_preinstalled_image import require_idle_docker
+from scripts.setup.build_preinstalled_image import require_idle_docker
 
 NAMES = ("openclaw", "hermes", "codex", "claude-code")
 PROVIDERS = ("gpt", "claude", "qwen", "deepseek")

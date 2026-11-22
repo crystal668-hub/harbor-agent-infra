@@ -19,7 +19,7 @@ from harbor_agent_infra.formal import (
     validate_formal_preinstalled_experiment,
 )
 from harbor_agent_infra.preparation.runtime_lock import load_runtime_lock
-from scripts.run_formal_matrix import matrix_commands, validate_formal_configs
+from scripts.experiments.run_formal_matrix import matrix_commands, validate_formal_configs
 
 
 def test_full_matrix_has_48_independent_runs_and_3408_slots(tmp_path):
@@ -364,7 +364,7 @@ def test_formal_cli_dispatches_canonical_run_and_refuses_overwrite(
 
 
 def test_rc_matrix_isolated_by_subset_and_repeat():
-    from scripts.run_formal_matrix import matrix_commands
+    from scripts.experiments.run_formal_matrix import matrix_commands
 
     properties = matrix_commands('property-calculation', (2, 3))
     generation = matrix_commands('open-generation', (1, 2, 3))
@@ -385,7 +385,7 @@ def test_rc_matrix_isolated_by_subset_and_repeat():
 
 
 def test_matrix_cli_requires_explicit_subset(monkeypatch):
-    from scripts.run_formal_matrix import main
+    from scripts.experiments.run_formal_matrix import main
 
     monkeypatch.setattr('sys.argv', ['matrix', '--dry-run'])
     with pytest.raises(SystemExit) as error:
@@ -398,20 +398,22 @@ def test_matrix_cli_requires_explicit_subset(monkeypatch):
     [("property-calculation", 2), ("open-generation", 1)],
 )
 def test_formal_matrix_logs_use_shared_layout(tmp_path, monkeypatch, subset, repeat):
-    from scripts.run_formal_matrix import main
+    from scripts.experiments.run_formal_matrix import main
 
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("sys.argv", [
         "matrix", "--subset", subset, "--repeats", str(repeat),
     ])
-    monkeypatch.setattr("scripts.run_formal_matrix.validate_formal_configs", lambda *_: None)
+    monkeypatch.setattr(
+        "scripts.experiments.run_formal_matrix.validate_formal_configs", lambda *_: None,
+    )
     dispatched = []
 
     def fake_run(command, **kwargs):
         dispatched.append(command)
         return SimpleNamespace(returncode=0)
 
-    monkeypatch.setattr("scripts.run_formal_matrix.subprocess.run", fake_run)
+    monkeypatch.setattr("scripts.experiments.run_formal_matrix.subprocess.run", fake_run)
     assert main() == 0
     assert len(dispatched) == 16
     assert {p.name for p in (tmp_path / "logs/formal-experiments").iterdir()} == {

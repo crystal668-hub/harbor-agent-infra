@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.run_native_cross_provider_smoke import run
+from scripts.validation.run_native_cross_provider_smoke import run
 
 pytestmark = pytest.mark.integration
 

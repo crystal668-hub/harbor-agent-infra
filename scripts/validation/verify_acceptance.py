@@ -15,7 +15,7 @@ from harbor_agent_infra.preparation.runtime_lock import load_runtime_lock
 from integrations.vgb.chemistry import preflight_chemistry
 from integrations.vgb.runtime import VgbRuntime
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def _docker_ready() -> bool:

@@ -85,7 +85,7 @@ Codex failure 的具体证据：历史 codex-paired-pilot 的 skills_off 原生�
 
 继续使用 hai materialize / hai run / hai view；四个 harness 已由同一 registry 与 materializer 接入。Harbor 继续管理生命周期、安装、日志和清理。不要为了 telemetry 复制官方 agent 或建立第二套 runner。
 
-已有 scripts/run_native_vgb_e2e.py 是一次验收入口，不应替代日常 consolidated harbor-run.v1 配置。两者的常规 YAML 可使用 agent.adapter=codex/claude-code、对应 model 和 reasoning_effort=high；凭据仍由 .env 提供。
+已有 scripts/validation/run_native_vgb_e2e.py 是一次验收入口，不应替代日常 consolidated harbor-run.v1 配置。两者的常规 YAML 可使用 agent.adapter=codex/claude-code、对应 model 和 reasoning_effort=high；凭据仍由 .env 提供。
 
 ### 后续建议：观测补强优先于运行脚手架
 

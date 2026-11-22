@@ -67,7 +67,7 @@
 | C15 | [CLI](../../src/harbor_agent_infra/cli.py) 的 run 不传 `--group` 仍执行双组；materialize 没有 group 参数且材料化双组；native E2E helper 已要求显式 paired opt-in | run 与 materialize 都应默认 skills_off，并提供显式 paired 选择；保持 experiment.v2 双组 schema 兼容，不为单组执行强制重做整个配置 schema |
 | C16 | Harbor `Trial.run` 的 CANCEL 早于输出恢复和最终 result 落盘，END 在容器停止和 result 写入之后；END 之后仍会做日志脱敏和关闭。`_emit` 会 await hook 且异常向外传播 | CANCEL 与 END 属于同一个 attempt；hook 不等于最终稳定快照，END 也无法抓已删除的容器现场。首版在原生执行终止后核对归档，内部 retry 继续关闭；更早遥测需单独验证 Harbor 能力 |
 | C17 | Harbor Job 将重复 TrialConfig 保存在私有 `_trial_configs`；`JobLock.trials` 是条件锁定信息，没有稳定的 repeat_id → trial_name 映射 | 不依赖私有属性或把 lock 顺序视作公开 repeat 契约；首版可按 repeat 材料化 `n_attempts=1` 的 Job，绑定 repeat 后仍由 Harbor 调度其中多个 task |
-| C18 | [运行器](../../src/harbor_agent_infra/harbor/run.py) 把 artifact 路径写入 events/per-record/manifest；[Viewer](../../src/harbor_agent_infra/viewer.py) 以目录 basename 作为查找和缓存键；[VGB 安装脚本](../../scripts/provision_vgb_runtime.py) 验证 wheel，但 runtime metadata 只返回 package/version/tracks | 目录搬迁要有旧路径解析，类别发现要避免重名误路由；同名 VGB 版本不足以证明相同宿主评分依赖，需要独立评分环境身份 |
+| C18 | [运行器](../../src/harbor_agent_infra/harbor/run.py) 把 artifact 路径写入 events/per-record/manifest；[Viewer](../../src/harbor_agent_infra/viewer.py) 以目录 basename 作为查找和缓存键；[VGB 安装脚本](../../scripts/setup/provision_vgb_runtime.py) 验证 wheel，但 runtime metadata 只返回 package/version/tracks | 目录搬迁要有旧路径解析，类别发现要避免重名误路由；同名 VGB 版本不足以证明相同宿主评分依赖，需要独立评分环境身份 |
 
 进行中改动的衔接（与上述已提交基线区分）：审查结束前，工作区已增加 `integrations/vgb/chemistry.py` 的宿主／Agent 化学环境探测、二进制与参数／包哈希校验、`chemistry-preflight.json`，并在 run 和 VGB evaluate 路径接入检查。后续 P0/P3 **复用这套报告与锁**，分别引用 agent 与 verifier 快照，不另建重复的化学环境管理器。该改动尚未解决本文的 slot 身份、评分错误丢失、评分进程期限及生命周期耦合问题。只读 audit 不调用这项会访问 Docker 的运行预检；离线 reassess 使用宿主侧校验，不要求重新探测旧 Agent 容器。恢复预检写新 repair 目录，避免覆盖旧 run 的预检证据。
 
@@ -196,7 +196,7 @@ run-artifacts/
 
 官方 Trial 详情会返回原始 result 中的 `trial_uri`，因此“接口返回 200”还不足以证明所有定位信息已迁移。历史 URI／config 路径作为溯源保留，当前定位及依赖这些字段的读取通过迁移索引解析；支持原有绝对路径、仓库相对路径和 file URI。新增索引使用 run 相对引用，避免再次移动时重写原件。
 
-后端验收至少包括 `/api/config` 返回新根路径，以及 `/api/jobs`、Job 详情、task 汇总、Trial 列表／详情、`trajectory`、`verifier-output`、`files`、具体文件读取与 `artifacts`。使用旧根路径确实已不存在的迁移 fixture，并检查跨类别同名 run、多标签页、缓存刷新、原始 reward/usage 不变和文件内容一致；不能只测首页目录能显示。Infra 分析和 `scripts/verify_acceptance.py` 等直接读产物路径的消费者同步使用迁移解析。实现发布顺序为“先准备并验证新后端 → 暂停受影响写入／旧 Viewer → 搬迁 → 启用新后端并验收”，失败则按映射回退，不留下仅目录已改而后端仍指向旧目录的中间交付。
+后端验收至少包括 `/api/config` 返回新根路径，以及 `/api/jobs`、Job 详情、task 汇总、Trial 列表／详情、`trajectory`、`verifier-output`、`files`、具体文件读取与 `artifacts`。使用旧根路径确实已不存在的迁移 fixture，并检查跨类别同名 run、多标签页、缓存刷新、原始 reward/usage 不变和文件内容一致；不能只测首页目录能显示。Infra 分析和 `scripts/validation/verify_acceptance.py` 等直接读产物路径的消费者同步使用迁移解析。实现发布顺序为“先准备并验证新后端 → 暂停受影响写入／旧 Viewer → 搬迁 → 启用新后端并验收”，失败则按映射回退，不留下仅目录已改而后端仍指向旧目录的中间交付。
 
 | 产物（拟议） | 必要内容 |
 | --- | --- |

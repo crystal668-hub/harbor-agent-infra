@@ -15,7 +15,7 @@ from harbor.trial.trial import Trial
 from adapters.openclaw.adapter import OpenClawAgent
 from adapters.vgb_verifier import VgbVerifier
 from harbor_agent_infra.preparation.runtime_lock import load_runtime_lock
-from scripts.build_preinstalled_image import require_idle_docker
+from scripts.setup.build_preinstalled_image import require_idle_docker
 
 pytestmark = pytest.mark.integration
 

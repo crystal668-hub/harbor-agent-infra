@@ -111,7 +111,7 @@ def main() -> int:
     parser.add_argument("--interactive", action="store_true")
     args = parser.parse_args()
     try:
-        workspace = Path(__file__).resolve().parents[1]
+        workspace = Path(__file__).resolve().parents[2]
         validate_formal_configs(workspace, args.subset)
         repeats = tuple(
             args.repeats or ((2, 3) if args.subset == "property-calculation" else (1, 2, 3))

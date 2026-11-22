@@ -32,16 +32,16 @@
 
 ```bash
 # 仅打印 48 个命令，不启动 Trial
-bash scripts/run_formal_experiments.sh --dry-run
+bash scripts/experiments/run_formal_experiments.sh --dry-run
 
 # 按轮次交互执行
-bash scripts/run_formal_experiments_interactive.sh
+bash scripts/experiments/run_formal_experiments_interactive.sh
 
 # 按相同轮次自动串行执行
-bash scripts/run_formal_experiments.sh
+bash scripts/experiments/run_formal_experiments.sh
 ```
 
-两个 shell 入口均调用 `scripts/run_formal_matrix.py`，使用 Python 3.12 与 locked uv 环境。
+两个 shell 入口均调用 `scripts/experiments/run_formal_matrix.py`，使用 Python 3.12 与 locked uv 环境。
 已有规范输出目录会保留并跳过，不隐式恢复；命令非零退出时自动入口停止。
 **目录存在不代表已完成**：进入下一轮前须核对本轮全部 run 的结束状态，处理交互跳过、
 中断或仍在运行的任务。历史目录别名按恢复契约核对，不重复派发相同 slot。

@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
-from scripts.native_protocol_bridge import create_app
+from scripts.services.native_protocol_bridge import create_app
 
 
 class FakeResponse(BaseModel):

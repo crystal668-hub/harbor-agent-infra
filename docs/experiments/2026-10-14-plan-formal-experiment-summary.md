@@ -201,14 +201,14 @@ uv venv --python 3.12.13 .venv
 uv sync --frozen --dev
 
 # 2. VGB Runtime from the main workspace preinstalled lock
-uv run --locked --python 3.12 python scripts/provision_vgb_runtime.py \
+uv run --locked --python 3.12 python -m scripts.setup.provision_vgb_runtime \
   --lock runtime-lock.preinstalled.json \
   --wheel /path/to/verifier_grounded_benchmark-0.10.0-py3-none-any.whl \
   --runtime-dir .vgb-runtime \
   --chemistry-prefix /path/to/vgb-crest
 
 # 3. Validate prepared subset configs and preinstalled execution images
-bash scripts/run_formal_experiments.sh --subset property-calculation --repeats 1 2 3 --dry-run
+bash scripts/experiments/run_formal_experiments.sh --subset property-calculation --repeats 1 2 3 --dry-run
 
 # 4. 验证
 uv run hai doctor
@@ -218,10 +218,10 @@ uv run pytest -m 'not integration'
 ### 执行实验
 ```bash
 # 仅预览 48 个原始 run，顺序为 repeat1 → repeat2 → repeat3
-bash scripts/run_formal_experiments.sh --dry-run
+bash scripts/experiments/run_formal_experiments.sh --dry-run
 
 # 按上述顺序交互执行
-bash scripts/run_formal_experiments_interactive.sh
+bash scripts/experiments/run_formal_experiments_interactive.sh
 ```
 
 已有目录被保留并跳过；进入下一轮前核对本轮所有 run 的结束状态，不能以目录存在代替完成。

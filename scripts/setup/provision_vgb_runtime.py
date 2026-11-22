@@ -7,7 +7,7 @@ from pathlib import Path
 
 from integrations.vgb.release_lock import load_release_lock, verify_release_lock
 from integrations.vgb.runtime import VgbRuntime
-from scripts.provision_chemistry import provision as provision_chemistry
+from scripts.setup.provision_chemistry import provision as provision_chemistry
 
 
 def provision(

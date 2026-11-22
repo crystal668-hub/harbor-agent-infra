@@ -28,7 +28,7 @@ async def _run_provider_smoke() -> None:
 
     model = "qwen/qwen3.8-max"
 
-    raw = yaml.safe_load(Path("scripts/fake-agent-job.yaml").read_text(encoding="utf-8"))
+    raw = yaml.safe_load(Path("scripts/validation/fake-agent-job.yaml").read_text(encoding="utf-8"))
     lock = load_runtime_lock(Path("runtime-lock.json"))
     task_root = Path(tempfile.mkdtemp(prefix="hermes-provider-smoke-"))
     shutil.copytree("tests/fixtures/fake-agent/task", task_root, dirs_exist_ok=True)

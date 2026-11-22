@@ -6,7 +6,7 @@ import pytest
 from dotenv import load_dotenv
 from fastapi.testclient import TestClient
 
-from scripts.native_protocol_bridge import create_app
+from scripts.services.native_protocol_bridge import create_app
 
 pytestmark = pytest.mark.integration
 

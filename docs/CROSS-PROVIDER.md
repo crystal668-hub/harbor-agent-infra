@@ -27,10 +27,10 @@ YAML 不保存密钥或 endpoint 值。Harbor 在启动时把选定 provider 的
 
 ## 本地协议桥
 
-实现为 [scripts/native_protocol_bridge.py](../scripts/native_protocol_bridge.py)，
+实现为 [scripts/services/native_protocol_bridge.py](../scripts/services/native_protocol_bridge.py)，
 从仓库根目录另开终端启动：
 
-    uv run --locked --python 3.12 python scripts/native_protocol_bridge.py
+    uv run --locked --python 3.12 python -m scripts.services.native_protocol_bridge
 
 默认监听 127.0.0.1:4141，加载根目录 .env。--host、--port 修改监听；
 --gpt-model、--claude-model 控制转换路由模型。capped 转发路由的允许模型由代码 CODEX_MODELS 定义，
@@ -111,9 +111,9 @@ executor 只向冻结 Agent 添加受支持的 kwargs.config，模型、凭据�
 
 实际 provider smoke 使用独立新目录：
 
-    uv run --locked --python 3.12 python scripts/run_native_cross_provider_smoke.py \
+    uv run --locked --python 3.12 python -m scripts.validation.run_native_cross_provider_smoke \
       --config 'configs/experiments/property-calculation/codex/vgb-qwen.config.yaml' \
-      --output-dir 'run-artifacts/temporary/<new-provider-smoke>'
+      --output 'run-artifacts/temporary/<new-provider-smoke>'
 
 该脚本会调用 provider，验证真实工具挑战、会话模型和 usage，不读取私有 VGB 评分数据。
 成功仅证明这一配置的协议/工具链；正式实验使用 [执行手册](EXECUTION-QUICK-REF.md) 和实验方案。

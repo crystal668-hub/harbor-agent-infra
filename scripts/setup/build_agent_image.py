@@ -14,7 +14,7 @@ def main() -> int:
     parser.add_argument("reference")
     parser.add_argument("--push", action="store_true")
     args = parser.parse_args()
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).resolve().parents[2]
     lock = read_chemistry_lock(root / "runtime-lock.json")
     explicit = root / "images/base-env/chemistry-linux-aarch64.explicit"
     if hashlib.sha256(explicit.read_bytes()).hexdigest() != lock["platforms"]["linux-aarch64"][

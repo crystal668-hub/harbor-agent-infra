@@ -39,12 +39,12 @@ run 会启动实际实验；材料化也会写入任务和配置，两者都没�
 
 ## 批量辅助入口
 
-    bash scripts/run_formal_experiments.sh --subset property-calculation --repeats 2 --dry-run
-    bash scripts/run_formal_experiments_interactive.sh --subset property-calculation --repeats 2
-    bash scripts/run_formal_experiments.sh --subset property-calculation --repeats 2
+    bash scripts/experiments/run_formal_experiments.sh --subset property-calculation --repeats 2 --dry-run
+    bash scripts/experiments/run_formal_experiments_interactive.sh --subset property-calculation --repeats 2
+    bash scripts/experiments/run_formal_experiments.sh --subset property-calculation --repeats 2
 
 以上是三种分别选择的操作：预览、交互执行、自动执行。预览仅打印命令，但也先检查正式配置。
-辅助脚本调用 scripts/run_formal_matrix.py，逐个原始 run 串行调度；Job 内并发由配置和正式入口约束。
+辅助脚本调用 scripts/experiments/run_formal_matrix.py，逐个原始 run 串行调度；Job 内并发由配置和正式入口约束。
 2026-10-31 核对：脚本遇到已有目标目录直接报错，不隐式跳过或恢复。进入下一轮前应核对上一轮所有 run 的终态；
 非零退出应先排查，不通过删除目录重复派发。所有矩阵日志保存到
 logs/formal-experiments/<run-name>.log；性质计算 repeat2 仅将 repeat1 改为 repeat2。

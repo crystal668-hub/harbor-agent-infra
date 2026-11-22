@@ -158,7 +158,7 @@ agent:
 
 验收：两个独立能力矩阵；未知项可保留，但不能宣称全档通过。
 
-当前建议：不再增加独立运行脚手架。复用已有 `tests/native_gate.py` 和 `scripts/run_native_vgb_e2e.py`，通过 `NATIVE_AGENT_REASONING_EFFORT` / `--reasoning-effort` 参数化其余等级；仅当后续需要记录 provider 返回的 effective effort 而原生 artifact 不提供时，增加脱敏 metadata 字段或 provider-side probe。
+当前建议：不再增加独立运行脚手架。复用已有 `tests/native_gate.py` 和 `scripts/validation/run_native_vgb_e2e.py`，通过 `NATIVE_AGENT_REASONING_EFFORT` / `--reasoning-effort` 参数化其余等级；仅当后续需要记录 provider 返回的 effective effort 而原生 artifact 不提供时，增加脱敏 metadata 字段或 provider-side probe。
 
 ### D. 显式 effort 的 VGB 验收
 

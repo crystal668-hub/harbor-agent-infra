@@ -31,7 +31,7 @@ explicitly selected `vgb-crest` prefix.
 After provisioning the official VGB runtime, run:
 
 ```sh
-uv run --locked --python 3.12 python scripts/provision_chemistry.py \
+uv run --locked --python 3.12 python -m scripts.setup.provision_chemistry \
   --prefix /absolute/path/to/vgb-crest --runtime-dir .vgb-runtime
 ```
 
@@ -39,7 +39,7 @@ A missing prefix is created from the native platform's explicit Conda package li
 An existing prefix is checked without updating its packages. This writes the local,
 ignored `.vgb-runtime/chemistry-runtime.json` binding after validation succeeds.
 Alternatively set `VGB_CHEMISTRY_PREFIX` and `VGB_CHEMISTRY_LOCK` explicitly.
-`scripts/provision_vgb_runtime.py` also accepts `--chemistry-prefix` to perform both
+`scripts/setup/provision_vgb_runtime.py` also accepts `--chemistry-prefix` to perform both
 steps. The Conda prefix contains external tools; it does not need a Python interpreter.
 
 The local binding file inspected on 2026-10-29 points to Miniforge's `envs/vgb-crest`. It contains native
@@ -93,7 +93,7 @@ bitwise-identical results across operating systems or math libraries.
 > 不能只更新 base digest。方法见 [预装镜像手册](../PREINSTALLED-HARNESS.md)。
 
 ```sh
-./scripts/build_agent_image.sh hai-chemistry-candidate
+./scripts/setup/build_agent_image.sh hai-chemistry-candidate
 uv run --locked --python 3.12 pytest -q -m 'not integration'
 VGB_PYTHON=.vgb-runtime/bin/python uv run --locked --python 3.12 pytest -q -m integration \
   tests/test_chemistry_integration.py tests/test_agent_image_integration.py \

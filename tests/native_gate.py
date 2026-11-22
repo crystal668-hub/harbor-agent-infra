@@ -196,7 +196,7 @@ def run_vgb_e2e_gate(agent_name: str, gate: str, output: Path) -> None:
     result = subprocess.run(
         [
             sys.executable,
-            "scripts/run_native_vgb_e2e.py",
+            "-m", "scripts.validation.run_native_vgb_e2e",
             "--agent",
             agent_name,
             "--model",

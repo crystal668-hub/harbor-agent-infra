@@ -44,7 +44,7 @@ unknown fields, unresolved placeholders, tag-only images and unsupported resourc
 Phase 4 VGB acceptance uses a separate wheel-installed runtime:
 
 ```bash
-uv run --locked --python 3.12 python scripts/provision_vgb_runtime.py \
+uv run --locked --python 3.12 python -m scripts.setup.provision_vgb_runtime \
   --lock runtime-lock.json \
   --wheel /path/to/verifier_grounded_benchmark-0.10.0-py3-none-any.whl \
   --runtime-dir .vgb-runtime
@@ -60,7 +60,7 @@ The final local image gate is:
 uv run --locked --python 3.12 hai image inspect \
   --reference hai-fake-agent:acceptance@sha256:<digest> \
   --platform linux/arm64
-uv run --locked --python 3.12 python scripts/verify_acceptance.py
+uv run --locked --python 3.12 python -m scripts.validation.verify_acceptance
 ```
 
 `verify_acceptance.py` returns a machine-readable report. It checks the immutable agent
@@ -97,7 +97,7 @@ envelope in `report.json`. The original invocation was:
 ```bash
 set -a; source .env; set +a
 export VGB_PYTHON=.vgb-runtime/bin/python
-uv run --locked --python 3.12 python scripts/run_openclaw_vgb_e2e.py \
+uv run --locked --python 3.12 python -m scripts.validation.run_openclaw_vgb_e2e \
   --model openai/gpt-5.6-sol \
   --output-dir run-artifacts/openclaw-vgb-e2e-final
 ```
@@ -111,7 +111,7 @@ produced `openclaw.txt`, `trajectory.json`, `openclaw-evidence.json` and a sessi
 The locked agent image is built with:
 
 ```bash
-./scripts/build_agent_image.sh hai-base-env
+./scripts/setup/build_agent_image.sh hai-base-env
 ```
 
 The build verifies Python 3.11.2, pip 23.0.1, RDKit 2026.03.2, xTB 6.7.1 and venv inside
@@ -136,7 +136,7 @@ is removed: the current CLI defaults to skills_off only. Use the following only 
 checking existing paired evidence:
 
 ```bash
-uv run --locked --python 3.12 python scripts/verify_acceptance.py \
+uv run --locked --python 3.12 python -m scripts.validation.verify_acceptance \
   --paired-run-dir run-artifacts/paired-live \
   --output run-artifacts/paired-live/acceptance-report.json
 ```

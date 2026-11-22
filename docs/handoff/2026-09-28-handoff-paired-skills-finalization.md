@@ -46,7 +46,7 @@ set +a
 当前 shell 中 `VGB_PYTHON` 未设置，也没有 `.vgb-runtime`。需要先准备官方锁定 wheel：
 
 ```bash
-uv run python scripts/provision_vgb_runtime.py \
+uv run python -m scripts.setup.provision_vgb_runtime \
   --lock runtime-lock.json \
   --wheel /path/to/verifier_grounded_benchmark-0.10.0-py3-none-any.whl \
   --runtime-dir .vgb-runtime
@@ -231,7 +231,7 @@ uv run hai view \
 4. 一个 task 的真实 `skills_on`/`skills_off` paired run；
 5. 完整 allowlisted VGB task matrix；
 6. Harbor Viewer API/frontend 真实产物验证；
-7. `scripts/verify_acceptance.py` 重新运行并保存 JSON 输出；
+7. `scripts/validation/verify_acceptance.py` 重新运行并保存 JSON 输出；
 8. 固化 image digest、VGB runtime identity、skill inventory/contents digest 和结果目录路径。
 
 最终必须满足：

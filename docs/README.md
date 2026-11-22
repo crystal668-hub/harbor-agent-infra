@@ -9,7 +9,7 @@
 | --- | --- |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 理解职责边界、模块依赖、数据流与结果产物；[本地产物目录](ARCHITECTURE.md#本地产物目录) |
 | [CONFIGURATION.md](CONFIGURATION.md) | 配置 schema、资源、运行环境与材料化规则 |
-| [CLI-REFERENCE.md](CLI-REFERENCE.md) | 查询命令、参数、执行影响和返回结果 |
+| [CLI-REFERENCE.md](CLI-REFERENCE.md) | 查询命令、参数、执行影响和返回结果；[辅助脚本分类索引](CLI-REFERENCE.md#辅助脚本分类与入口) |
 | [CROSS-PROVIDER.md](CROSS-PROVIDER.md) | 配置 provider 路由、协议桥和 Codex 压缩接口 |
 | [ACCEPTANCE.md](ACCEPTANCE.md) | 系统框架验收基线、分阶段门禁及历史验证边界 |
 

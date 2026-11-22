@@ -13,6 +13,7 @@ run-artifacts/
 outputs/
 logs/
 reports/
+!scripts/reports/
 dist/
 build/
 *.egg-info/

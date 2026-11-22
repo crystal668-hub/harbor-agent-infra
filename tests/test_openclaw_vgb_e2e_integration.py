@@ -21,7 +21,7 @@ def test_real_openclaw_vgb_four_track_e2e(tmp_path: Path) -> None:
             "--python",
             "3.12",
             "python",
-            "scripts/run_openclaw_vgb_e2e.py",
+            "-m", "scripts.validation.run_openclaw_vgb_e2e",
             "--model",
             "openai/gpt-5.6-sol",
             "--output-dir",

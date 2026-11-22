@@ -154,8 +154,8 @@ timeout-rerun 执行/发布仍需审查或中断协调时返回 2，校验失败
 矩阵入口要求显式子集，性质计算默认repeat2/3，开放生成默认repeat1/2/3：
 
 ```bash
-bash scripts/run_formal_experiments.sh --subset property-calculation --repeats 2 3 --dry-run
-bash scripts/run_formal_experiments.sh --subset open-generation --dry-run
+bash scripts/experiments/run_formal_experiments.sh --subset property-calculation --repeats 2 3 --dry-run
+bash scripts/experiments/run_formal_experiments.sh --subset open-generation --dry-run
 ```
 
 2026-10-31 按用户要求，所有正式运行统一使用 `--formal-root run-artifacts/formal`，
@@ -182,3 +182,72 @@ uv run --locked --python 3.12 python -m harbor_agent_infra.benchmark_migration \
 去掉`--dry-run`发布新快照；相同输入且完整输出重复执行返回已发布，篡改或冲突终止。
 当前两套选择见本机`run-artifacts/formal/current-selection.json`，可读入口为`CURRENT.md`。
 原始报告、Trial和冻结slot保持不变。迁移视图仅用于报告，不作为resume目标。
+
+## 辅助脚本分类与入口
+
+2026-11-22：按用户批准的功能分类，将 21 个脚本及 1 份配套 YAML 从 `scripts/` 根目录
+迁入下列五类目录；文件名、业务参数和产物位置保持不变。旧调用路径已更新，不提供旧路径包装。
+历史日志、冻结清单和证据副本保留当时的路径文字，不作为当前启动命令。
+
+Python 入口从仓库根目录使用锁定环境及模块方式调用，例如：
+
+```bash
+uv run --locked --python 3.12 python -m scripts.setup.provision_vgb_runtime --help
+uv run --locked --python 3.12 python -m scripts.reports.result_pipeline --help
+bash scripts/experiments/run_formal_experiments.sh --subset property-calculation --dry-run
+```
+
+Shell 入口先定位仓库根目录；跨脚本导入使用完整分类模块路径。目录按主要用途归类，
+包装入口与实现同目录，配套 YAML 跟随调用方。一次性工作包继续按[产物目录约定](ARCHITECTURE.md#本地产物目录)
+保存；共享业务实现优先放在包内。路径整理不授权启动实验、构建镜像或调用 provider。
+
+下表测试链接说明对应入口或门禁，不表示本次已执行 Docker、provider 或 VGB 验收。
+所有 Python 模块的 `--help` 及 Shell 根目录定位／参数转发由
+[入口测试](../tests/test_script_entrypoints.py)覆盖；Shell 测试使用命令替身，不构建镜像。
+
+### setup：环境、镜像与配置准备（6 个）
+
+| 入口 | 用途与范围 | 输入 → 输出 | 执行影响与控制 | 对应说明／门禁 |
+| --- | --- | --- | --- | --- |
+| [provision_vgb_runtime.py](../scripts/setup/provision_vgb_runtime.py) | 安装锁定的宿主 VGB 环境 | lock、wheel、runtime-dir → 环境及 runtime-manifest | 安装依赖、写文件；`--check` 仅打印 runtime 元数据 | [化学配置](experiments/chemistry.md) |
+| [provision_chemistry.py](../scripts/setup/provision_chemistry.py) | 准备并绑定化学工具环境 | prefix、runtime-dir、lock → 化学环境及绑定文件 | 缺失时 conda 创建，已有环境验证；仍会写绑定文件 | [化学配置](experiments/chemistry.md) |
+| [build_agent_image.py](../scripts/setup/build_agent_image.py) | 构建基础化学／Python 镜像 | reference、根锁 → 镜像及 digest 输出 | Docker 构建、断网验证；仅 `--push` 推送 | [基础镜像测试](../tests/test_agent_image_integration.py) |
+| [build_agent_image.sh](../scripts/setup/build_agent_image.sh) | 基础镜像构建的 Shell 包装 | 原样转发 Python 入口参数 | 执行影响同上 | [化学配置](experiments/chemistry.md) |
+| [build_preinstalled_image.py](../scripts/setup/build_preinstalled_image.py) | 构建 harness 预装候选 | harness、lock、inputs、reference、output-dir → 镜像、安装清单和候选锁 | 要求 Docker 空闲；不自动改根锁或推送；reuse 仅支持 Hermes | [预装手册](PREINSTALLED-HARNESS.md)、[构建测试](../tests/test_preinstalled_build.py) |
+| [prepare_preinstalled_run.py](../scripts/setup/prepare_preinstalled_run.py) | 创建独立预装候选配置 | source、lock、output、run-directory → skills_off YAML | 只写新配置，不启动实验，不覆盖已有目标 | [预装契约测试](../tests/test_preinstalled_contracts.py) |
+
+### experiments：正式实验启动（3 个）
+
+| 入口 | 用途与范围 | 输入 → 输出 | 执行影响与控制 | 对应说明／门禁 |
+| --- | --- | --- | --- | --- |
+| [run_formal_matrix.py](../scripts/experiments/run_formal_matrix.py) | 校验并串行执行正式矩阵 | subset、repeats、本地配置 → 正式 run 与日志 | `--dry-run` 预检并打印；执行模式启动真实任务；已有目录拒绝启动 | [执行速查](EXECUTION-QUICK-REF.md)、[正式运行测试](../tests/test_formal.py) |
+| [run_formal_experiments.sh](../scripts/experiments/run_formal_experiments.sh) | 非交互矩阵入口 | 转发矩阵参数 → 同上 | 保留 `--dry-run`；实际运行可调用 provider/VGB | [执行速查](EXECUTION-QUICK-REF.md) |
+| [run_formal_experiments_interactive.sh](../scripts/experiments/run_formal_experiments_interactive.sh) | 逐 run 交互确认入口 | 转发矩阵参数并添加 `--interactive` → 同上 | 每个原始 run 询问执行／跳过／退出 | [执行速查](EXECUTION-QUICK-REF.md) |
+
+### validation：测试与验收（9 个脚本、1 份 YAML）
+
+| 入口 | 用途与范围 | 输入 → 输出 | 执行影响与控制 | 对应说明／门禁 |
+| --- | --- | --- | --- | --- |
+| [build_test_image.sh](../scripts/validation/build_test_image.sh) | FakeAgent 测试镜像 | 测试 Dockerfile → 本地测试镜像 | Docker build，不调用模型 | [FakeAgent 集成测试](../tests/test_fake_smoke_integration.py) |
+| [run_fake_smoke.py](../scripts/validation/run_fake_smoke.py) | 按 Harbor JobConfig 执行 smoke | config → Job 产物及结果输出 | 会执行 Job；是否调用 provider 取决于配置，不强制 FakeAgent | [FakeAgent 集成测试](../tests/test_fake_smoke_integration.py) |
+| [fake-agent-job.yaml](../scripts/validation/fake-agent-job.yaml) | 配套 FakeAgent 配置，非脚本 | 固定测试任务与 Agent → 供 smoke／集成测试读取 | 单任务、单并发；配置文件本身不执行 | [生命周期测试](../tests/test_harbor_lifecycle_integration.py) |
+| [verify_preinstalled_image.py](../scripts/validation/verify_preinstalled_image.py) | 预装镜像离线 setup 验收 | harness、lock、output-dir、concurrent → 双尝试及报告 | Docker、断网 install_only，不调用模型 | [预装手册](PREINSTALLED-HARNESS.md)、[镜像集成门禁](../tests/test_preinstalled_image_integration.py) |
+| [verify_preinstalled_matrix.py](../scripts/validation/verify_preinstalled_matrix.py) | 四 harness × 四 provider 工程验收 | lock、dotenv、templates、筛选项 → 矩阵与报告 | 默认 16 项；调用真实模型/VGB；有验收提示前缀，不是正式成绩 | [预装手册](PREINSTALLED-HARNESS.md)、[矩阵契约](../tests/test_preinstalled_contracts.py) |
+| [run_native_cross_provider_smoke.py](../scripts/validation/run_native_cross_provider_smoke.py) | Codex／Claude Code 跨 provider 工具调用 | config、output → 合成 SHA256 任务与报告 | Docker、真实模型；不做 VGB 领域评分 | [跨 provider 手册](CROSS-PROVIDER.md)、[集成门禁](../tests/test_native_cross_provider_smoke_integration.py) |
+| [run_native_vgb_e2e.py](../scripts/validation/run_native_vgb_e2e.py) | 原生 CLI 单任务 VGB 验收 | agent、model、output、reasoning-effort → 轨迹、评分与报告 | 真实模型/VGB；默认 skills_off；`--paired-pilot` 仅用于明确授权对照 | [原生门禁辅助模块](../tests/native_gate.py) |
+| [run_hermes_vgb_e2e.py](../scripts/validation/run_hermes_vgb_e2e.py) | Hermes × Qwen 单任务验收 | lock、model、output-dir → 评分、会话与报告 | Docker、真实模型/VGB；当前限定 Qwen 路由 | [Hermes E2E 门禁](../tests/test_hermes_vgb_e2e_integration.py) |
+| [run_openclaw_vgb_e2e.py](../scripts/validation/run_openclaw_vgb_e2e.py) | OpenClaw 历史基础镜像四 track 验收 | lock、model、output-dir → 四条记录及报告 | Docker、真实模型、宿主 VGB 评分／投影 | [OpenClaw E2E 门禁](../tests/test_openclaw_vgb_e2e_integration.py) |
+| [verify_acceptance.py](../scripts/validation/verify_acceptance.py) | 历史综合及配对产物验收 | 环境、根锁、可选 paired-run-dir／output → 验收 JSON | Docker／化学预检并写产物；配对参数只审计已有结果 | [验收基线](ACCEPTANCE.md) |
+
+### services：运行期协议服务（1 个）
+
+| 入口 | 用途与范围 | 输入 → 输出 | 执行影响与控制 | 对应说明／门禁 |
+| --- | --- | --- | --- | --- |
+| [native_protocol_bridge.py](../scripts/services/native_protocol_bridge.py) | 原生 CLI 协议转换、路由及输出上限 | 环境变量、host／port／model → 本地 HTTP 服务 | 默认 127.0.0.1:4141；有效请求会访问上游模型；迁移不自动重启服务 | [跨 provider 手册](CROSS-PROVIDER.md)、[协议转换测试](../tests/test_native_protocol_bridge.py) |
+
+### reports：结果汇总与报告（2 个）
+
+| 入口 | 用途与范围 | 输入 → 输出 | 执行影响与控制 | 对应说明／门禁 |
+| --- | --- | --- | --- | --- |
+| [result_pipeline.py](../scripts/reports/result_pipeline.py) | 已验收 2h／12h 视图汇总的包内入口包装 | manifest、workspace、output → CSV、JSON、Markdown | 只读源结果，要求新输出目录；不运行 Agent 或重评 | [结果流水线](RESULT-PIPELINE.md)、[结果测试](../tests/test_result_pipeline.py) |
+| [render_audit_markdown.py](../scripts/reports/render_audit_markdown.py) | 审计 Markdown 转独立 HTML | source、output、可选 dek → HTML | 本地渲染，可覆盖输出；不调用 Docker／模型 | 入口测试；渲染结果需另做视觉检查 |

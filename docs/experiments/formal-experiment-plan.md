@@ -465,7 +465,7 @@ CODEX_DEEPSEEK_BASE_URL=/deepseek/v1
    uv sync --frozen --dev
    
    # VGB Runtime
-   uv run --locked --python 3.12 python scripts/provision_vgb_runtime.py \
+   uv run --locked --python 3.12 python -m scripts.setup.provision_vgb_runtime \
      --lock runtime-lock.json \
      --wheel /path/to/verifier_grounded_benchmark-1.0.0rc1-py3-none-any.whl \
      --runtime-dir .vgb-runtime-1.0.0rc1 \
@@ -490,7 +490,7 @@ CODEX_DEEPSEEK_BASE_URL=/deepseek/v1
    仅更新新运行的准备方式，不改写历史冻结条件或结果。
 
    ```bash
-   bash scripts/run_formal_experiments.sh --subset open-generation --dry-run
+   bash scripts/experiments/run_formal_experiments.sh --subset open-generation --dry-run
    ```
    矩阵预检必须通过。
 
@@ -500,8 +500,8 @@ CODEX_DEEPSEEK_BASE_URL=/deepseek/v1
 推荐使用统一入口预览或执行：
 
 ```bash
-bash scripts/run_formal_experiments.sh --subset open-generation --dry-run
-bash scripts/run_formal_experiments_interactive.sh --subset open-generation
+bash scripts/experiments/run_formal_experiments.sh --subset open-generation --dry-run
+bash scripts/experiments/run_formal_experiments_interactive.sh --subset open-generation
 ```
 
 单个原始 run 示例（provider 使用 `openai`/`anthropic`/`qwen`/`deepseek`）：

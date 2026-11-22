@@ -13,7 +13,7 @@ from harbor import Job, JobConfig
 from harbor_agent_infra.contracts.experiment import AgentSpec
 from harbor_agent_infra.harness_runner import harness_runner_for
 from harbor_agent_infra.preparation.runtime_lock import load_runtime_lock
-from scripts.build_preinstalled_image import require_idle_docker
+from scripts.setup.build_preinstalled_image import require_idle_docker
 
 NETWORK_PROBE = """
 import json, socket

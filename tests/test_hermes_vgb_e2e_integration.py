@@ -21,7 +21,7 @@ def test_real_hermes_vgb_one_task_e2e(tmp_path: Path) -> None:
             "--python",
             "3.12",
             "python",
-            "scripts/run_hermes_vgb_e2e.py",
+            "-m", "scripts.validation.run_hermes_vgb_e2e",
             "--model",
             "qwen/qwen3.8-max",
             "--output-dir",

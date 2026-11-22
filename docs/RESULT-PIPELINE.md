@@ -1,6 +1,6 @@
 # 正式结果统计流水线
 
-`scripts/result_pipeline.py` 只读统计已验收的 Property Calculation 2h 正式轮或12h补跑合并视图，
+`scripts/reports/result_pipeline.py` 只读统计已验收的 Property Calculation 2h 正式轮或12h补跑合并视图，
 输出 Advanced、Basic 两个 track 的得分、token、Agent 执行时间三张 Markdown 表。
 它不启动实验、不重新评分、不选择恢复 attempt，也不修改验收源。
 支持 `baseline-2h`（7200秒）和 `amended-12h`（43200秒）。
@@ -40,7 +40,7 @@
 从仓库根目录执行，输出目录必须尚不存在：
 
 ```bash
-uv run --locked --python 3.12 python scripts/result_pipeline.py \
+uv run --locked --python 3.12 python -m scripts.reports.result_pipeline \
   run-artifacts/analysis/property-calculation-2h-final-20261120/input-manifest.json \
   --output run-artifacts/analysis/property-calculation-2h-final-20261120/rebuilt
 ```
@@ -103,7 +103,7 @@ Token、时间独立忽略缺失或无效的那一次，0 是有效观测。
 ```bash
 uv run --locked --python 3.12 python -m pytest tests/test_result_pipeline.py -q
 uv run --locked --python 3.12 python -m ruff check \
-  src/harbor_agent_infra/result_pipeline.py scripts/result_pipeline.py tests/test_result_pipeline.py
+  src/harbor_agent_infra/result_pipeline.py scripts/reports/result_pipeline.py tests/test_result_pipeline.py
 ```
 
 测试覆盖任务完整性、跨 repeat 身份、人工零分哈希、缺失值的两阶段平均、

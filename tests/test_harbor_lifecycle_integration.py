@@ -27,7 +27,7 @@ def _config(
     n_concurrent_trials: int = 1,
     sleep_seconds: float = 30.0,
 ) -> JobConfig:
-    raw = yaml.safe_load(Path("scripts/fake-agent-job.yaml").read_text())
+    raw = yaml.safe_load(Path("scripts/validation/fake-agent-job.yaml").read_text())
     raw["job_name"] = f"lifecycle-{behavior}"
     raw["jobs_dir"] = str(tmp_path / "jobs")
     raw["n_attempts"] = n_attempts

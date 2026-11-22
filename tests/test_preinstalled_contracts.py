@@ -122,7 +122,7 @@ def test_preinstalled_hermes_forwards_configured_anthropic_endpoint(tmp_path, mo
 def test_candidate_config_preserves_source_and_only_changes_new_run(tmp_path, monkeypatch):
     import yaml
 
-    from scripts.prepare_preinstalled_run import prepare
+    from scripts.setup.prepare_preinstalled_run import prepare
 
     monkeypatch.setenv("OPENCLAW_SKILLS_ROOT", "/fixture/skills")
     monkeypatch.setenv("VGB_PYTHON", "/fixture/vgb/python")
@@ -167,7 +167,7 @@ def test_single_group_candidate_schema_preserves_skills_off_default(monkeypatch,
 def test_candidate_generator_keeps_relative_runtime_bound_to_source_checkout(tmp_path):
     import yaml
 
-    from scripts.prepare_preinstalled_run import prepare
+    from scripts.setup.prepare_preinstalled_run import prepare
 
     path, _ = candidate_lock(tmp_path)
     project = tmp_path / "original-checkout"
@@ -187,7 +187,12 @@ def test_candidate_generator_keeps_relative_runtime_bound_to_source_checkout(tmp
 
 
 def test_acceptance_matrix_is_finite_and_freezes_all_tracks_and_routes(tmp_path, monkeypatch):
-    from scripts.verify_preinstalled_matrix import ACCEPTANCE_PREFIX, CASES, PROVIDERS, matrix
+    from scripts.validation.verify_preinstalled_matrix import (
+        ACCEPTANCE_PREFIX,
+        CASES,
+        PROVIDERS,
+        matrix,
+    )
 
     monkeypatch.setenv("OPENCLAW_SKILLS_ROOT", "/fixture/skills")
     monkeypatch.setenv("VGB_PYTHON", "/fixture/vgb/python")
@@ -215,7 +220,7 @@ def test_acceptance_cancellation_persists_terminal_status_and_stops_dispatch(
     import asyncio
     from unittest.mock import AsyncMock
 
-    from scripts import verify_preinstalled_matrix as module
+    from scripts.validation import verify_preinstalled_matrix as module
 
     monkeypatch.setenv("OPENCLAW_SKILLS_ROOT", "/fixture/skills")
     monkeypatch.setenv("VGB_PYTHON", "/fixture/vgb/python")

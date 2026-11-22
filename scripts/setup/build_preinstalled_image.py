@@ -14,7 +14,7 @@ from pathlib import Path
 from harbor_agent_infra.preparation.image_manager import inspect_image
 from harbor_agent_infra.preparation.runtime_lock import HarnessImageLock, load_runtime_lock
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def require_idle_docker() -> None:

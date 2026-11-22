@@ -350,7 +350,7 @@ Codex/Claude Code 安装方法的模拟探测：同版本跳过安装、错版�
 
 - [`runtime-lock.json`](../../runtime-lock.json)
 - [`images/base-env/Dockerfile`](../../images/base-env/Dockerfile)
-- [`scripts/build_agent_image.py`](../../scripts/build_agent_image.py)
+- [`scripts/setup/build_agent_image.py`](../../scripts/setup/build_agent_image.py)
 - [`src/harbor_agent_infra/preparation/runtime_lock.py`](../../src/harbor_agent_infra/preparation/runtime_lock.py)
 - [`src/harbor_agent_infra/preparation/image_manager.py`](../../src/harbor_agent_infra/preparation/image_manager.py)
 - [`src/harbor_agent_infra/harness_runner.py`](../../src/harbor_agent_infra/harness_runner.py)

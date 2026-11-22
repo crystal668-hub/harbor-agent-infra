@@ -30,7 +30,7 @@ def docker_fixture(tmp_path):
         pytest.skip("Docker unavailable")
     if check.stdout.strip():
         pytest.skip("Existing experiment containers are running; preserve their resources")
-    config = yaml.safe_load(Path("scripts/fake-agent-job.yaml").read_text())
+    config = yaml.safe_load(Path("scripts/validation/fake-agent-job.yaml").read_text())
     dockerfile = Path("tests/fixtures/fake-agent/task/environment/Dockerfile").read_text()
     base_image = next(
         line.split()[1] for line in dockerfile.splitlines() if line.startswith("FROM ")

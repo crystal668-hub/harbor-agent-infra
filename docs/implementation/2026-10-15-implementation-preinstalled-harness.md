@@ -74,7 +74,7 @@ Registry 发布、主目录默认切换和正式实验派发不属于本次开�
 
 ## G5 有限 provider/VGB 验收（进行中）
 
-- 入口：`scripts/verify_preinstalled_matrix.py`；执行前保存 16 项矩阵快照。
+- 入口：`scripts/validation/verify_preinstalled_matrix.py`；执行前保存 16 项矩阵快照。
 - 每个 harness × provider 一项，轮换四种 VGB track；仅执行 `skills_off`，retry 为 0。
 - 保留现有模板模型、推理设置、输出上限和资源/时限，不以分数高低决定通过。
 - 只读使用已有隔离 VGB runtime；provider 凭据仅从原 `.env` 加载到进程环境，不复制到镜像。

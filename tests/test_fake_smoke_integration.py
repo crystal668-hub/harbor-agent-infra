@@ -22,13 +22,13 @@ def test_fake_harbor_job_completes_and_preserves_agent_output(tmp_path: Path) ->
 
     config = tmp_path / "job.yaml"
     config.write_text(
-        Path("scripts/fake-agent-job.yaml")
+        Path("scripts/validation/fake-agent-job.yaml")
         .read_text(encoding="utf-8")
         .replace("jobs_dir: run-artifacts/fake-agent-smoke", f"jobs_dir: {tmp_path / 'jobs'}"),
         encoding="utf-8",
     )
     completed = subprocess.run(
-        ["uv", "run", "python", "scripts/run_fake_smoke.py", "--config", str(config)],
+        ["uv", "run", "python", "-m", "scripts.validation.run_fake_smoke", "--config", str(config)],
         capture_output=True,
         text=True,
         check=False,
