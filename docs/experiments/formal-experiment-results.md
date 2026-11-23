@@ -1,8 +1,8 @@
 # 正式实验结果与分 track 台账
 
 **文档类型**：实验结果记录（持续维护）
-**最后核对日期**：2026-11-22（Asia/Shanghai）
-**状态**：性质计算三轮正式2h矩阵已验收48/48组；开放生成repeat1已验收1/16；Claude Code × Claude运行中，GPT/Qwen依次排队，其他组合及repeat2/3未启动（2026-11-22启动快照）。
+**最后核对日期**：2026-11-23（Asia/Shanghai）
+**状态**：性质计算三轮正式2h矩阵已验收48/48组；开放生成repeat1已验收3/16（Claude Code × DeepSeek／Claude／GPT）；Qwen运行中，其他组合及repeat2/3未启动（2026-11-23核对）。
 **协议**：[正式实验方案](formal-experiment-plan.md)。本文件记录统计视图和来源；原始Trial、评分细节与私有答案只保存在本机忽略的产物目录，不纳入版本控制。
 
 ## 1. 性质计算
@@ -511,9 +511,9 @@ RC迁移后的当前入口见本节。早期 `effective-scope-state.json` 是历
 | Harness | Model | 进度 | 计分样本 / 10；均分 | 平均token（input+output/slot；覆盖/10） | 平均用时（分钟/slot；覆盖/10） |
 | --- | --- | --- | --- | ---: | ---: |
 | Claude Code | DeepSeek | 已验收 | 10 / 10；81.12 | 380,862（10/10） | 8.28（10/10） |
-| Claude Code | Qwen | 未启动 | — | — | — |
-| Claude Code | GPT | 未启动 | — | — | — |
-| Claude Code | Claude | 进行中 | — | — | — |
+| Claude Code | Qwen | 进行中 | — | — | — |
+| Claude Code | GPT | 已验收 | 10 / 10；95.81 | 196,809（10/10） | 2.20（10/10） |
+| Claude Code | Claude | 已验收 | 10 / 10；95.75 | 69,463（10/10） | 0.55（10/10） |
 | Codex | DeepSeek | 未启动 | — | — | — |
 | Codex | Qwen | 未启动 | — | — | — |
 | Codex | GPT | 未启动 | — | — | — |
@@ -532,9 +532,9 @@ RC迁移后的当前入口见本节。早期 `effective-scope-state.json` 是历
 | Harness | Model | 进度 | 计分样本 / 20；均分 | 平均token（input+output/slot；覆盖/20） | 平均用时（分钟/slot；覆盖/20） |
 | --- | --- | --- | --- | ---: | ---: |
 | Claude Code | DeepSeek | 已验收 | 20 / 20；22.22 | 1,157,721（20/20） | 28.17（20/20） |
-| Claude Code | Qwen | 未启动 | — | — | — |
-| Claude Code | GPT | 未启动 | — | — | — |
-| Claude Code | Claude | 进行中 | — | — | — |
+| Claude Code | Qwen | 进行中 | — | — | — |
+| Claude Code | GPT | 已验收 | 20 / 20；92.15 | 3,075,381（20/20） | 18.54（20/20） |
+| Claude Code | Claude | 已验收 | 20 / 20；82.97 | 1,889,126（20/20） | 52.51（20/20） |
 | Codex | DeepSeek | 未启动 | — | — | — |
 | Codex | Qwen | 未启动 | — | — | — |
 | Codex | GPT | 未启动 | — | — | — |
@@ -553,6 +553,8 @@ RC迁移后的当前入口见本节。早期 `effective-scope-state.json` 是历
 本机证据：[冻结协议](../../run-artifacts/formal/claude-code-deepseek-open-generation-repeat1/protocol.json)、[原始结果](../../run-artifacts/formal/claude-code-deepseek-open-generation-repeat1/results.json)、[运行清单](../../run-artifacts/formal/claude-code-deepseek-open-generation-repeat1/run-manifest.json)、[hai audit清单](../../run-artifacts/audit/open-generation-repeat1-claude-code-deepseek-20261122/claude-code-deepseek-open-generation-repeat1-audit.json)。这些产物被Git忽略；本表仅登记聚合指标与审计边界。正式裁定见[本组验收记录](../acceptance/2026-11-22-acceptance-open-generation-repeat1-claude-code-deepseek.md)。
 
 2026-11-22启动记录：用户批准Claude Code后续三组按Claude → GPT → Qwen串行执行。Claude原始轮已通过化学预检，冻结30个唯一skills_off slot并启动Trial；GPT、Qwen尚未派发。前一组正常结束且30条Trial结果完整后，队列才启动下一组；异常则停止待审。本记录不是这三组的完成或验收。实时状态见[本机串行队列](../../run-artifacts/temporary/open-generation-claude-code-followups-20261122/status.json)。
+
+2026-11-23验收更新：Claude、GPT依次完成并经用户授权验收，新增2组使repeat1已验收3/16。两组各30/30计分、token与Trial计时覆盖完整；Claude保留xTB 014的一项正常超时协议零分，GPT无执行错误。验收前后audit均无待处理项，原生证据哈希不变。Qwen已由队列接续运行，其未完成指标仍记“—”；上述2026-11-22启动记录保留为历史状态。详见[Claude／GPT验收记录](../acceptance/2026-11-23-acceptance-open-generation-repeat1-claude-code-claude-gpt.md)。
 
 ### 2.3 Repeat 2
 
