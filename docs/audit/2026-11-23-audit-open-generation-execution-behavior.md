@@ -2,7 +2,7 @@
 
 日期：2026-11-23（Asia/Shanghai）
 类型：audit（执行日志与实时资源诊断）
-状态：已完成本范围只读分析；工具数值异常根因未独立复现，Qwen运行中，结论不代替其最终审计或验收。
+状态：已完成本范围只读分析；截至2026-11-23 23:15，Qwen仍在运行，Agent上限结束的10个xTB及RDKit 009均有AgentTimeoutError；工具数值异常根因未独立复现，结论不代替Qwen最终审计或验收。
 
 ## Material Passport
 
@@ -111,3 +111,35 @@ Reproducibility：本次不重跑实验或数值工具；状态为ANALYZED，非
 - [GPT子代理记录](../../run-artifacts/audit/open-generation-behavior-20261123/gpt-delegation.json)：子代理来源、模型标识、动作与时间戳。
 - [日志定位与源哈希](../../run-artifacts/audit/open-generation-behavior-20261123/evidence-locators.json)：55个关键工具调用的原会话路径／行号及324份已结束源文件哈希。
 - [传输错误扫描](../../run-artifacts/audit/open-generation-behavior-20261123/transport-log-scan.json)：主会话api_error及可见错误文本的有限范围扫描。
+
+## 2026-11-23 23:15 Qwen全量已结束项复核
+
+本节是较晚的只读快照，覆盖上方15:56快照之后陆续结束的Qwen Trial。23:15时该run共有30个预定slot：9个RDKit正常完成、RDKit 009超时；xTB 001–010 **10/10均已达到7200秒Agent时限**；xTB 011运行约61分钟，xTB 012运行约5分钟，二者均无最终Trial结果。其余8个slot尚未启动。故“所有已结束的xTB均超时”在当前样本成立；不能说所有开放生成或所有Qwen已完成，两个进行中的任务也不是超时记录。
+
+| Qwen任务 | Agent分钟 | 主会话工具调用 | 显式sleep分钟 | 日志中的主要耗时路径 |
+| --- | ---: | ---: | ---: | --- |
+| RDKit 009 | 120 | 72 | 47.0 | 多阶段UFF构象、候选枚举、finalist及重验证后超时 |
+| xTB 001 | 120 | 133 | 62.7 | GFN2筛选后安装PySCF/优化器，转入B3LYP、多轮轮询，末段还开始12方法比较 |
+| xTB 002 | 120 | 133 | 53.2 | 候选DMF XYZ与结构检查已完成后，继续稳健性计算、Hessian及MP2密度矩阵复算 |
+| xTB 003 | 120 | 54 | 45.0 | 分批DFT gap/候选验证；同时出现多worker及内存上限事件 |
+| xTB 004 | 120 | 105 | 13.4 | 几何与优化调试、拓扑/SCF排错、多套基组和3-21G B3LYP宽搜 |
+| xTB 005 | 120 | 98 | 62.0 | 多候选偶极与构象搜索，长时间等待R1优化/收敛 |
+| xTB 006 | 120 | 109 | 33.0 | 多轮候选扫描、DFT/xTB交叉检查；记录有工具错误及一次段错误 |
+| xTB 007 | 120 | 95 | 35.1 | GFN初筛后加入B3LYP优化及弛豫能验证 |
+| xTB 008 | 120 | 74 | 30.6 | 10分片LUMO候选筛选后，对top 8候选启动B3LYP优化 |
+| xTB 009 | 120 | 106 | 16.9 | 筛选/目录故障修复后启动focused候选搜索，仍无终答 |
+| xTB 010 | 120 | 127 | 42.7 | 两阶段relaxation多次重启，最终在stage A等待时超时 |
+
+上述sleep分钟是日志中主会话显式` sleep N `参数之和，不是CPU空闲分钟：有些sleep与后台科学计算并行，也有部分工具调用等待整段计算后返回。十个xTB任务这类显式等待合计**394.6分钟**；另有实际前后台计算、模型思考和失败调试，不应把它与7200秒简单相减来声称精确时间分解。
+
+### 证据强度与归因
+
+- **超时是直接事实。** xTB 001–010的原生`agent_execution`均约7200秒，`exception_info.exception_type=AgentTimeoutError`；分数来源在运行完成前仍以原始Trial和协议零分投影为准。本节只读，并未执行`hai audit`、验收或计分变更。
+- **003存在容器OOM的直接证据。** 较早的[资源快照](../../run-artifacts/audit/open-generation-behavior-20261123/live-resources.json)记录memory峰值6 GiB、`oom_kill=2`、`oom=5`；多个DFT worker当时并行。该容器在后续超时终止后已退出，不能用当前计数替代那份带时间戳的快照。它只解释003的一项可见资源压力，不能解释其它九项。
+- **其余任务的共性是过度扩大的计算/验证路径和未能及时收尾。** 日志可见多轮候选构造、同一候选重复筛选、基组/泛函切换、DFT或MP2/Hessian复核，以及较长后台轮询。有些目标（例如HOMO-LUMO gap或dipole）通过GFN2-xTB即可按任务所述获得候选指标；后续高阶方法是Trial内自行追加的研究策略，不是任务外层要求。超时本身不能证明其所有附加验证都无用，但显示在固定两小时内没有稳定的停止/提交策略。
+- **工具/脚本异常是促进因素候选，不是统一已证实根因。** Qwen会话出现临时缺少PySCF/ASE/PyBerny、模块导入错误、错误路径/文件、参数或语法错误、xTB非收敛、一次段错误和被停止的后台工具任务；跨Trial也有不同组合。部分是候选脚本或模型调用自身错误，不能一概归为镜像问题。003的OOM较明确，004–010并无同等统一根因。
+- **011仍在工作，不等于已超时。** 23:15容器约4核CPU，正在运行时序benchmark和xTB候选检查；012刚启动、主要在检查环境。两者均无最终Trial结果。应等终态后再判断；长运行时长不能提前分类成AgentTimeoutError。
+
+逐题会话行号、原会话哈希、工具错误样例和每任务sleep统计保存在[Qwen后续全量快照](../../run-artifacts/audit/open-generation-behavior-20261123/qwen-followup.json)。10个xTB超时slot的主会话显式` sleep N `总计约394.6分钟；连同RDKit 009，11个超时任务合计约441.5分钟。它们可能和后台计算重叠，不能直接解释为纯空闲时间。快照计数按根Trial目录核对，不补写或替代仍在运行的根`results.json`。
+
+23:18再次只读核对：xTB 011/012仍有活动容器且无最终`result.json`，另外8个剩余slot尚未启动。两个容器采样CPU分别约3.0%和1.9%，表示采样瞬间计算占用低；这不能外推整个Trial的运行状态，也不把它们预记为超时。Qwen根`results.json`在Job结束前仍为空，10个已确认超时来自Trial旁原生`result.json`和Agent阶段时钟。
