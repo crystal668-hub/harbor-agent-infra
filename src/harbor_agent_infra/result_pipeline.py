@@ -14,7 +14,7 @@ from statistics import fmean
 
 from harbor_agent_infra.timeout_rerun.dispositions import scoring_records
 
-METRICS = ("score", "tokens", "agent_seconds")
+METRICS = ("score", "tokens", "cache_tokens", "agent_seconds")
 VIEWS = {
     "baseline-2h": (7200, "2h", "2h 正式轮"),
     "amended-12h": (43200, "12h", "12h 补跑合并视图"),
@@ -53,6 +53,20 @@ def tokens(trial: dict) -> tuple[int | None, str | None]:
         return None, "invalid_token_usage"
     # Input already includes cache reads. Cache/reasoning must not be added again.
     return sum(values), None
+
+
+def cache_tokens(trial: dict) -> tuple[int | None, str | None]:
+    """Report Harbor's cache subtotal separately from the inclusive token total."""
+    usage = trial.get("agent_result") or {}
+    value = usage.get("n_cache_tokens")
+    if value is None:
+        return None, "missing_cache_usage"
+    if type(value) is not int or value < 0:
+        return None, "invalid_cache_usage"
+    input_tokens = usage.get("n_input_tokens")
+    if type(input_tokens) is int and input_tokens >= 0 and value > input_tokens:
+        return None, "cache_exceeds_input"
+    return value, None
 
 
 def average_tasks(observations: list[dict], repeats: list[int]) -> list[dict]:
@@ -213,11 +227,14 @@ def collect(manifest: dict, workspace: Path) -> tuple[list[dict], dict]:
                     raise ValueError(f"Missing/invalid accepted score: {trial_id}")
                 seconds, timing_reason = agent_seconds(trial)
                 count, token_reason = tokens(trial)
+                cached, cache_reason = cache_tokens(trial)
                 observations.append({
                     "repeat": number, "harness": current[0], "model": current[1],
                     "track": track, "task_id": task, "trial_id": trial_id,
                     "score": score, "tokens": count, "agent_seconds": seconds,
+                    "cache_tokens": cached,
                     "tokens_missing_reason": token_reason,
+                    "cache_tokens_missing_reason": cache_reason,
                     "agent_seconds_missing_reason": timing_reason,
                     "scoring_source": row["vgb_domain_result"].get("scoring_source", "vgb"),
                     "snapshot": str(path.parent),
@@ -237,6 +254,7 @@ def collect(manifest: dict, workspace: Path) -> tuple[list[dict], dict]:
             "expected_slots": len(expected_tasks) * len(combinations),
             "score_observations": len(current_rows),
             "token_observations": sum(r["tokens"] is not None for r in current_rows),
+            "cache_token_observations": sum(r["cache_tokens"] is not None for r in current_rows),
             "agent_time_observations": sum(r["agent_seconds"] is not None for r in current_rows),
         })
     return observations, {"repeats": checks, "sources": sources}
@@ -259,9 +277,11 @@ def markdown(summary: list[dict], checks: dict, manifest: dict) -> str:
         "先对同一 harness × model × task 的三次 repeat 取算术平均，再对 track 内任务等权平均。"
         "得分为 VGB 分数 × 100；已批准协议零分与能力零分均保留。"
         "Token = 原生 input + output（含已记录缓存输入，不再叠加 cache 或 reasoning）。"
+        "缓存 Token 单列原生 agent_result.n_cache_tokens，是输入的子项，不加入总量。"
+        "沿用各 harness 上报口径（Hermes 包含 cache read 与 write），不作为统一缓存命中率。"
         "时间 = agent_execution.finished_at − started_at，单位分钟，"
         "排除环境准备、Verifier及离线等待。",
-        "Token/时间独立忽略缺失或无效的那次观测；每题有效次数写入 task-means.csv。"
+        "Token/缓存/时间独立忽略缺失或无效的那次观测；每题有效次数写入 task-means.csv。"
         "表中括号是有效观测数/该 track 的三次预期观测数；每题仍等权，不按有效次数加权。"
         "如某题所有 repeat 均缺失，该题均值为空，track 均值只覆盖已知题，并单列覆盖。", "",
     ]
@@ -270,6 +290,7 @@ def markdown(summary: list[dict], checks: dict, manifest: dict) -> str:
     for metric, title, scale, digits in (
         ("score", "得分（0–100）", 100, 4),
         ("tokens", "Token（input + output / task）", 1, 2),
+        ("cache_tokens", "缓存 Token（n_cache_tokens / task；已含于 input）", 1, 2),
         ("agent_seconds", "Agent 执行时间（分钟 / task）", 1 / 60, 4),
     ):
         lines.extend([f"## {title}", "", "| Harness | Model | Advanced（19题） | Basic（51题） |",
@@ -290,6 +311,7 @@ def markdown(summary: list[dict], checks: dict, manifest: dict) -> str:
     for r in checks["repeats"]:
         lines.append(f"- Repeat{r['repeat']}：得分 {r['score_observations']}/"
                      f"{r['expected_slots']}；token {r['token_observations']}/"
+                     f"{r['expected_slots']}；缓存 {r['cache_token_observations']}/"
                      f"{r['expected_slots']}；Agent 时间 {r['agent_time_observations']}/"
                      f"{r['expected_slots']}。")
     for note in manifest.get("notes", []):
@@ -327,7 +349,7 @@ def run(manifest_path: Path, workspace: Path, output: Path) -> dict:
     write_csv(output / "observations.csv", observations, list(observations[0]))
     write_csv(output / "task-means.csv", tasks, list(tasks[0]))
     write_csv(output / "missing.csv", [r for r in observations if
-              r["tokens"] is None or r["agent_seconds"] is None], list(observations[0]))
+              any(r[metric] is None for metric in METRICS)], list(observations[0]))
     (output / "REPORT.md").write_text(markdown(summary, checks, manifest), encoding="utf-8")
     return checks
 

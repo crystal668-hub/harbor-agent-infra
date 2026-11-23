@@ -21,6 +21,7 @@ Repeat1并列展示两套VGB RC迁移视图，按70题目标清单投影为Advan
 - 每种评价口径内，每个原始run只选一个代表快照；2h正式轮与12h超时补跑合并轮分别统计，不混算、不将补跑当作新repeat。变更镜像或其他冻结条件时记录条件身份，按[正式方案第5.4节](formal-experiment-plan.md#54-环境与镜像)处理。
 - 平均用时使用 timing 模块统计入选slot的Trial时长总和，再除以入选slot数；表中单位为分钟/slot，仅统计当前评价视图选中的代表，不累计历史及失败替代尝试。计时不完整时填“—”并在表外记录覆盖情况。
 - 平均token用量按每个入选slot的 input + output tokens 求均值，并标注已知计数/70；Harbor 的 input token 已包含 cache token，不重复相加。缺少token计数的slot不按0处理，覆盖不全时仅对已知值求均值并显示覆盖数。
+- 2026-11-23缓存披露修订：旧表只列含缓存的总token；新增[缓存分项报告](../../run-artifacts/analysis/property-calculation-2h-final-20261120/cache-breakdown-20261123/REPORT.md)，按最终代表原生`agent_result.n_cache_tokens`单列分轨均值及独立覆盖。范围为性质计算三次repeat的skills_off：2h视图3345/3360项有有效缓存字段，12h合并视图3357/3360项；缺失不按0计。总token、得分、时间及其原有覆盖字段逐项与旧报告一致，冻结来源哈希复核通过。缓存沿用harness上报口径（Hermes含read与write），不作为统一命中率；归档尝试和开放生成不在本次报告范围内。
 - 每次更新保留来源与审核证据；分数由`hai summary`的`run_track`核对，不使用混合track均分替代，也不在两种评价口径之间混算。
 
 2026-11-19元数据复核：按Repeat3→Repeat2→Repeat1检查全部已验收2h视图及Repeat1/2已验收12h视图，共80份快照、5600个代表视图项（含跨口径重复Trial）。22个不同Trial的token用量可从保存的会话/轨迹恢复，作用于25个视图项；15个不同Hermes Trial无可恢复用量证据，仍保留未知。各表token均值与覆盖数已更新；计时统计未发现缺项，平均用时不变。两项Repeat1历史Trial仍缺准确Agent阶段起止时钟，现有生命周期计时含已注明的历史重建证据，不冒充新恢复的Agent时钟。为保持正在运行的Repeat3加时轮源哈希不变，12份有修复的快照发布为独立元数据视图，其他68份继续引用原快照；原始评分、选样和冻结源不改写。各表当前元数据统计入口及剩余缺失见[完整复核记录](../audit/2026-11-19-audit-final-slot-metadata-restoration.md)。

@@ -1,7 +1,7 @@
 # 正式结果统计流水线
 
 `scripts/reports/result_pipeline.py` 只读统计已验收的 Property Calculation 2h 正式轮或12h补跑合并视图，
-输出 Advanced、Basic 两个 track 的得分、token、Agent 执行时间三张 Markdown 表。
+输出 Advanced、Basic 两个 track 的得分、总token、缓存token、Agent执行时间四张Markdown表。
 它不启动实验、不重新评分、不选择恢复 attempt，也不修改验收源。
 支持 `baseline-2h`（7200秒）和 `amended-12h`（43200秒）。
 12h视图是未替换的2h代表与获选补跑代表的合并，不是全部任务统一重跑12h。
@@ -10,6 +10,11 @@
 本机 [2h/12h对比报告](../run-artifacts/analysis/property-calculation-2h-final-20261120/results/REPORT.md)
 于2026-11-22补充三次repeat的12h最终结果，保留三张同表对比表和六页同页对比HTML；
 逐题均值、逐Trial指标、缺失项和冻结输入按视图保留。成绩数据不纳入版本控制。
+
+2026-11-23新增[缓存分项报告](../run-artifacts/analysis/property-calculation-2h-final-20261120/cache-breakdown-20261123/REPORT.md)：
+沿用上述已验收来源，在独立目录生成2h／12h两套四表报告；旧报告的三表及已有指标保留。
+缓存字段覆盖分别为3345/3360、3357/3360；这是性质计算最终代表的字段覆盖，
+不包括归档尝试或开放生成，也不代表统一的缓存命中率。
 
 ## 输入与执行
 
@@ -75,10 +80,14 @@ Repeat1 使用已验收 RC 身份投影的顶层 `task_name/task_id` 对齐任�
 1. 得分：三次正式评分的算术平均，展示为原始 VGB 分数乘以 100。
 2. Token：最终代表原生 `agent_result.n_input_tokens + n_output_tokens`，
    两字段均为非负整数才有效；不另加 cache、reasoning，不累加其他 attempts。
-3. 时间：原生 `agent_execution.finished_at - started_at`，
+3. 缓存token：单列最终代表原生`agent_result.n_cache_tokens`，须为非负整数；
+   若已知有效input则缓存不得超过input。缓存已含于input，不加入总token；
+   沿用各harness上报口径，其中Hermes合并cache read与write，不等同于统一的缓存命中数。
+   缓存缺失不影响已知总token的有效性。
+4. 时间：原生 `agent_execution.finished_at - started_at`，
    必须有有效且非负的 Agent 阶段时钟；不使用 Trial 生命周期或旧 `elapsed_seconds` 替代。
 
-Token、时间独立忽略缺失或无效的那一次，0 是有效观测。
+总token、缓存token、时间独立忽略缺失或无效的那一次，0是有效观测。
 先得到每题的跨 repeat 均值及有效次数，再将 track 内任务均值等权平均。
 不能把全部有效观测直接混在一起平均，否则数据较完整的任务会获得更高权重。
 若某题某指标所有 repeat 都缺失，该题该指标为空；track 均值仅覆盖已知任务，报告标注覆盖。
@@ -86,10 +95,10 @@ Token、时间独立忽略缺失或无效的那一次，0 是有效观测。
 
 ## 输出与验证
 
-- `REPORT.md`：三张 16 行表及本次统计边界。
-- `observations.csv`：每次最终代表的任务、UUID、得分、token、Agent 秒数及缺失原因。
+- `REPORT.md`：四张16行表及本次统计边界。
+- `observations.csv`：每次最终代表的任务、UUID、得分、总token、缓存token、Agent秒数及缺失原因。
 - `task-means.csv`：每个任务的跨 repeat 均值及各指标有效次数。
-- `missing.csv`：token 或 Agent 时间缺失/无效的观测。
+- `missing.csv`：总token、缓存token或Agent时间缺失/无效的观测。
 - `summary.json`：分轨聚合、有效题目/观测覆盖、每题有效 repeat 数分布及各 repeat 得分。
 - `validation.json`：每轮完整性、源文件哈希、流水线实现和输入清单哈希。
 - `input-manifest.json`：本次输入的逐字节副本，供重建及追溯。
@@ -106,6 +115,6 @@ uv run --locked --python 3.12 python -m ruff check \
   src/harbor_agent_infra/result_pipeline.py scripts/reports/result_pipeline.py tests/test_result_pipeline.py
 ```
 
-测试覆盖任务完整性、跨 repeat 身份、人工零分哈希、缺失值的两阶段平均、
+测试覆盖任务完整性、跨repeat身份、人工零分哈希、缺失值的两阶段平均、缓存独立覆盖及不重复计量、
 Agent 时钟与生命周期区分、输入篡改、路径迁移、两视图隔离及12h未完成/错误预算拒绝，
 不调用 provider 或 Docker。

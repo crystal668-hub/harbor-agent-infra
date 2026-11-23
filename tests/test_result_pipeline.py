@@ -9,6 +9,7 @@ import pytest
 from harbor_agent_infra.result_pipeline import (
     agent_seconds,
     average_tasks,
+    cache_tokens,
     collect,
     digest,
     run,
@@ -61,7 +62,8 @@ def inputs(tmp_path):
                         "started_at": "2026-11-20T00:01:00Z",
                         "finished_at": "2026-11-20T00:03:00Z",
                     },
-                    "agent_result": {"n_input_tokens": 80, "n_output_tokens": 20},
+                    "agent_result": {"n_input_tokens": 80, "n_output_tokens": 20,
+                                     "n_cache_tokens": 60},
                 },
                 # Earlier attempts must never contribute metrics.
                 "attempts": [{"trial_result": {"agent_result": {"n_input_tokens": 999999}}}],
@@ -94,8 +96,9 @@ def test_end_to_end_native_phase_and_no_source_writes(inputs, tmp_path):
     assert checks["unique_tasks_across_repeats"] == 2
     summary = json.loads((output / "summary.json").read_text())
     assert all(r["score"] == .5 and r["tokens"] == 100 for r in summary)
+    assert all(r["cache_tokens"] == 60 and r["cache_tokens_observations"] == 3 for r in summary)
     assert all(r["agent_seconds"] == 120 for r in summary)  # Lifecycle is 3600s.
-    assert (output / "REPORT.md").read_text().count("| Harness | Model |") == 3
+    assert (output / "REPORT.md").read_text().count("| Harness | Model |") == 4
     assert collect(inputs, tmp_path)[0]  # All frozen inputs still match.
     with pytest.raises(ValueError, match="already exists"):
         run(manifest, tmp_path, output)
@@ -107,10 +110,12 @@ def test_two_stage_mean_ignores_missing_per_task_and_per_metric():
         for repeat, value in enumerate(values, 1):
             rows.append({"harness": "h", "model": "m", "track": "t", "task_id": task,
                          "repeat": repeat, "score": 0, "tokens": value,
+                         "cache_tokens": value,
                          "agent_seconds": None if value is None else value * 2})
     tasks = average_tasks(rows, [1, 2, 3])
     result = summarize(tasks, rows)[0]
     assert result["tokens"] == 200  # Pooled observations would incorrectly yield 250.
+    assert result["cache_tokens"] == 200 and result["cache_tokens_observations"] == 4
     assert result["agent_seconds"] == 400
     assert result["tokens_repeat_coverage"] == {1: 1, 3: 1}
     assert result["tokens_observations"] == 4
@@ -198,6 +203,36 @@ def test_zero_usage_cache_and_missing_invalid_time():
                           "finished_at": "2026-11-20T01:00:00Z"}) == (None, "missing_agent_clock")
     assert agent_seconds({"agent_execution": {"started_at": "bad", "finished_at": "bad"}}) == (
         None, "invalid_agent_clock")
+
+
+@pytest.mark.parametrize("value,reason", [
+    (None, "missing_cache_usage"), (-1, "invalid_cache_usage"),
+    (True, "invalid_cache_usage"), (1.5, "invalid_cache_usage"),
+    (float("nan"), "invalid_cache_usage"), (81, "cache_exceeds_input"),
+])
+def test_invalid_cache_is_unknown(value, reason):
+    assert cache_tokens({"agent_result": {"n_input_tokens": 80, "n_cache_tokens": value}}) == (
+        None, reason)
+
+
+def test_cache_coverage_is_independent_and_exported(inputs, tmp_path):
+    change_source(inputs, 0, lambda p: p["results"][0]["trial_result"]["agent_result"].pop(
+        "n_cache_tokens"))
+    change_source(inputs, 1, lambda p: p["results"][0]["trial_result"]["agent_result"].update(
+        n_cache_tokens=0))
+    path = tmp_path / "manifest.json"
+    save(path, inputs)
+    output = tmp_path / "cache-report"
+    checks = run(path, tmp_path, output)
+    assert checks["repeats"][0]["token_observations"] == 2
+    assert checks["repeats"][0]["cache_token_observations"] == 1
+    summary = json.loads((output / "summary.json").read_text())
+    advanced = next(row for row in summary if row["track"] == ADVANCED)
+    assert advanced["tokens"] == 100 and advanced["cache_tokens"] == 30
+    assert advanced["cache_tokens_observations"] == 2
+    assert "missing_cache_usage" in (output / "missing.csv").read_text()
+    assert "已含于 input" in (output / "REPORT.md").read_text()
+    assert cache_tokens({"agent_result": {"n_cache_tokens": 60}}) == (60, None)
 
 
 def amend_inputs(inputs):
