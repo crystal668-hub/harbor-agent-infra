@@ -2,7 +2,7 @@
 **制定日期**：2026-10-14
 **文档类型**：实验方案与协议（持续维护）
 **配置核对日期**：2026-11-12（Asia/Shanghai）
-**状态**：性质计算三轮正式2h矩阵及已批准加时视图已验收；开放生成repeat1已有5组验收、Qwen组已结束待验收，默认优先各harness的DeepSeek／GPT／Claude，后续新Qwen运行直接12h；用户另指定当前Codex批次原始轮均已结束，GPT原始轮与Claude合并代表均已验收，RDKit 010按额度耗尽后的条件授权计能力零分、DeepSeek延期（2026-11-24）。成绩、消耗及来源见[结果台账](formal-experiment-results.md)。
+**状态**：性质计算三轮正式2h矩阵及已批准加时视图已验收；开放生成repeat1已验收5组，Claude Code × Qwen已结束待验收。当前四组队列按Hermes-Claude → Codex-DeepSeek → Hermes-DeepSeek → Hermes-GPT推进，首组运行、其余排队（2026-11-24）；后续新Qwen原始轮直接12h。成绩、消耗及来源见[结果台账](formal-experiment-results.md)。
 **初稿 Git 基线**：74e2b2e；后续条件变更在对应章节注明，不将初稿基线视为当前部署。
 
 维护规则：参数变化须在原章节记录日期、旧值/新值、证据及适用范围；历史运行仍使用其冻结条件。
@@ -123,6 +123,8 @@ bash scripts/experiments/run_formal_experiments.sh --subset open-generation \
 直接执行完整矩阵会遇到已存在的Claude Code目录并停止，不会自动跳过或覆盖；后续执行需显式筛选尚未启动的组合。前一组结束并核对30个slot完整性及错误分类后再进入下一组，异常停止待审。
 
 2026-11-24 11:40（上海）用户指定本批先执行Codex × GPT → Claude，DeepSeek等待后续安排。此为当前批次对上述默认三模型顺序的显式覆盖；串行队列已启动GPT，Claude仅排队，DeepSeek／Qwen不在本批。两组各30题、skills_off、repeat1、Agent 7200秒、Verifier 180秒、并发2。启动化学预检已通过，实际Trial状态见[本机队列](../../run-artifacts/temporary/open-generation-codex-gpt-claude-20261124/status.json)。队列仅在前组正常退出、30个唯一slot均有结果且计分、audit无待处理项后接续；任何异常停止待审。配置哈希与用户授权摘要保存在同目录launch-authorization.json，不自动验收或派发其他组合。
+
+2026-11-24 20:56（上海）用户进一步指定Hermes-Claude → Codex-DeepSeek → Hermes-DeepSeek → Hermes-GPT，此次序覆盖本批默认顺序及此前DeepSeek延期安排。四组串行、各30题、仅skills_off、repeat1，Agent 7200秒、Verifier 180秒、每Job并发2、原固定镜像与模型条件不变。Hermes-Claude已启动两个Trial容器，后三组仅排队；化学预检passed。配置和runtime-lock哈希在接续前重检，前组30个唯一slot计分完整且audit无待处理项后才继续，异常停止待审。授权与实时状态见[本机队列](../../run-artifacts/temporary/open-generation-hermes-codex-four-20261124/status.json)；本次不含Qwen，不自动补跑或验收。
 
 #### 2026-11-24 Qwen直接12h协议
 

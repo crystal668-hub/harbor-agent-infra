@@ -2,7 +2,7 @@
 
 **文档类型**：实验结果记录（持续维护）
 **最后核对日期**：2026-11-24（Asia/Shanghai）
-**状态**：性质计算三轮正式2h矩阵已验收48/48组；开放生成repeat1原始轮已结束6/16、已验收5/16（Claude Code × DeepSeek／Claude／GPT，Codex × GPT／Claude）；Claude Code × Qwen已结束待验收；其余10组合及repeat2/3未启动（2026-11-24核对）。
+**状态**：性质计算三轮正式2h矩阵已验收48/48组；开放生成repeat1原始轮已结束6/16、已验收5/16（Claude Code × DeepSeek／Claude／GPT，Codex × GPT／Claude）；Claude Code × Qwen已结束待验收；Hermes × Claude运行中，Codex × DeepSeek／Hermes × DeepSeek／Hermes × GPT按序排队；其余6组合及repeat2/3未启动（2026-11-24核对）。
 **协议**：[正式实验方案](formal-experiment-plan.md)。本文件记录统计视图和来源；原始Trial、评分细节与私有答案只保存在本机忽略的产物目录，不纳入版本控制。
 
 ## 1. 性质计算
@@ -515,14 +515,14 @@ RC迁移后的当前入口见本节。早期 `effective-scope-state.json` 是历
 | Claude Code | Qwen | 已结束待验收 | 10 / 10；85.86 | 2,837,888（10/10） | 36.29（10/10） |
 | Claude Code | GPT | 已验收 | 10 / 10；95.81 | 196,809（10/10） | 2.20（10/10） |
 | Claude Code | Claude | 已验收 | 10 / 10；95.75 | 69,463（10/10） | 0.55（10/10） |
-| Codex | DeepSeek | 未启动 | — | — | — |
+| Codex | DeepSeek | 排队未启动 | — | — | — |
 | Codex | Qwen | 未启动 | — | — | — |
 | Codex | GPT | 已验收 | 10 / 10；95.86 | 175,804（10/10） | 2.15（10/10） |
 | Codex | Claude | 已验收（合并代表） | 10 / 10；87.37 | 44,778（10/10） | 0.83（10/10） |
-| Hermes | DeepSeek | 未启动 | — | — | — |
+| Hermes | DeepSeek | 排队未启动 | — | — | — |
 | Hermes | Qwen | 未启动 | — | — | — |
-| Hermes | GPT | 未启动 | — | — | — |
-| Hermes | Claude | 未启动 | — | — | — |
+| Hermes | GPT | 排队未启动 | — | — | — |
+| Hermes | Claude | 进行中 | — | — | — |
 | OpenClaw | DeepSeek | 未启动 | — | — | — |
 | OpenClaw | Qwen | 未启动 | — | — | — |
 | OpenClaw | GPT | 未启动 | — | — | — |
@@ -536,14 +536,14 @@ RC迁移后的当前入口见本节。早期 `effective-scope-state.json` 是历
 | Claude Code | Qwen | 已结束待验收 | 20 / 20；8.29 | 7,843,534（20/20） | 115.45（20/20） |
 | Claude Code | GPT | 已验收 | 20 / 20；92.15 | 3,075,381（20/20） | 18.54（20/20） |
 | Claude Code | Claude | 已验收 | 20 / 20；82.97 | 1,889,126（20/20） | 52.51（20/20） |
-| Codex | DeepSeek | 未启动 | — | — | — |
+| Codex | DeepSeek | 排队未启动 | — | — | — |
 | Codex | Qwen | 未启动 | — | — | — |
 | Codex | GPT | 已验收 | 20 / 20；98.48 | 2,344,444（20/20） | 12.21（20/20） |
 | Codex | Claude | 已验收（合并代表） | 20 / 20；85.03 | 770,219（20/20） | 28.41（20/20） |
-| Hermes | DeepSeek | 未启动 | — | — | — |
+| Hermes | DeepSeek | 排队未启动 | — | — | — |
 | Hermes | Qwen | 未启动 | — | — | — |
-| Hermes | GPT | 未启动 | — | — | — |
-| Hermes | Claude | 未启动 | — | — | — |
+| Hermes | GPT | 排队未启动 | — | — | — |
+| Hermes | Claude | 进行中 | — | — | — |
 | OpenClaw | DeepSeek | 未启动 | — | — | — |
 | OpenClaw | Qwen | 未启动 | — | — | — |
 | OpenClaw | GPT | 未启动 | — | — | — |
@@ -572,6 +572,8 @@ RC迁移后的当前入口见本节。早期 `effective-scope-state.json` 是历
 2026-11-24 batch2结案：用户再次批准RDKit 010为工程错误，并授权“最后一次仍空且额度耗尽则能力零分”。batch2再次input 15291／output 0，已确认2/2次工程替代耗尽，按授权记录operator_capability_zero=0、不再恢复。发布`codex-anthropic-open-generation-repeat1-merged`，28项原始＋xTB 010 batch1＋RDKit 010 batch2构成30/30计分；1项原生错误保留，merged audit无待处理项，尚未正式验收。安全拒答仍未证实，历史失败分类及证据未改写；详见[最终裁定与合并记录](../audit/2026-11-24-audit-codex-claude-open-generation-recovery.md#batch2终态与条件裁定应用)。
 
 2026-11-24正式验收：Codex × GPT原始轮与Codex × Claude合并代表均经用户授权验收，开放生成repeat1已验收5/16。两组各30/30计分；GPT为30项官方评分、无执行错误，Claude为29项官方评分＋RDKit 010人工能力零分，保留1项原生错误。两组每轨token及Trial计时覆盖完整，验收前后audit无待处理项；源证据、冻结条件及恢复历史哈希不变，仅最终代表新增protocol_round_status=accepted。完整指标、代表来源和证据见[Codex × GPT／Claude验收](../acceptance/2026-11-24-acceptance-open-generation-repeat1-codex-gpt-claude.md)。
+
+2026-11-24 20:56（上海）按用户最新指令启动四组串行队列：Hermes × Claude → Codex × DeepSeek → Hermes × DeepSeek → Hermes × GPT。此前Codex × DeepSeek延期状态由本次显式启动授权取代；当前仅Hermes × Claude已创建Job、冻结30个skills_off slot并启动两个Trial容器，后三组排队。四组各30题，共120个slot，均为repeat1、Agent 7200秒、Verifier 180秒、每Job并发2；不含Qwen。Hermes及Codex固定镜像与宿主化学预检passed，完整矩阵配置校验通过。前组正常退出、30个唯一slot全部计分且audit无待处理项后接续，异常停止待审；不自动恢复或验收。运行状态与配置／runtime-lock哈希、授权见[本机队列](../../run-artifacts/temporary/open-generation-hermes-codex-four-20261124/status.json)及[启动授权](../../run-artifacts/temporary/open-generation-hermes-codex-four-20261124/launch-authorization.json)。此记录不将排队组计作已启动或已完成。
 
 ### 2.3 Repeat 2
 
