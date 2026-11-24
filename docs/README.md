@@ -27,6 +27,7 @@
 ## 实验文档与历史记录
 
 - [开放生成执行耗时与行为诊断](audit/2026-11-23-audit-open-generation-execution-behavior.md)：按Agent时钟比较三组完整结果与Qwen运行快照，记录子代理、搜索／收尾策略、工具异常和xTB 003的OOM证据。
+- [Codex × Claude开放生成恢复复核](audit/2026-11-24-audit-codex-claude-open-generation-recovery.md)：batch1的xTB 010成功、RDKit 010再次空回答；安全拒答证据边界及离线转换探测。
 
 - [正式实验方案](experiments/formal-experiment-plan.md)：任务范围、实验协议和统计口径。
 - [正式实验结果台账](experiments/formal-experiment-results.md)：性质计算历史视图与开放生成RDKit／xTB分轨的得分、token、用时及来源。
