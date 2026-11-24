@@ -156,6 +156,8 @@ timeout-rerun 执行/发布仍需审查或中断协调时返回 2，校验失败
 ```bash
 bash scripts/experiments/run_formal_experiments.sh --subset property-calculation --repeats 2 3 --dry-run
 bash scripts/experiments/run_formal_experiments.sh --subset open-generation --dry-run
+# 仅预览下一批Codex三模型；执行顺序固定为DeepSeek → GPT → Claude
+bash scripts/experiments/run_formal_experiments.sh --subset open-generation --repeats 1 --harnesses codex --models deepseek gpt claude --dry-run
 ```
 
 2026-10-31 按用户要求，所有正式运行统一使用 `--formal-root run-artifacts/formal`，
@@ -220,7 +222,7 @@ Shell 入口先定位仓库根目录；跨脚本导入使用完整分类模块�
 
 | 入口 | 用途与范围 | 输入 → 输出 | 执行影响与控制 | 对应说明／门禁 |
 | --- | --- | --- | --- | --- |
-| [run_formal_matrix.py](../scripts/experiments/run_formal_matrix.py) | 校验并串行执行正式矩阵 | subset、repeats、本地配置 → 正式 run 与日志 | `--dry-run` 预检并打印；执行模式启动真实任务；已有目录拒绝启动 | [执行速查](EXECUTION-QUICK-REF.md)、[正式运行测试](../tests/test_formal.py) |
+| [run_formal_matrix.py](../scripts/experiments/run_formal_matrix.py) | 校验并串行执行正式矩阵 | subset、repeats、可选models/harnesses、本地配置 → 正式 run 与日志 | `--dry-run` 预检并打印；执行模式启动真实任务；已有目录拒绝启动 | [执行速查](EXECUTION-QUICK-REF.md)、[正式运行测试](../tests/test_formal.py) |
 | [run_formal_experiments.sh](../scripts/experiments/run_formal_experiments.sh) | 非交互矩阵入口 | 转发矩阵参数 → 同上 | 保留 `--dry-run`；实际运行可调用 provider/VGB | [执行速查](EXECUTION-QUICK-REF.md) |
 | [run_formal_experiments_interactive.sh](../scripts/experiments/run_formal_experiments_interactive.sh) | 逐 run 交互确认入口 | 转发矩阵参数并添加 `--interactive` → 同上 | 每个原始 run 询问执行／跳过／退出 | [执行速查](EXECUTION-QUICK-REF.md) |
 

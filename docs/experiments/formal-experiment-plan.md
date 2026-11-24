@@ -2,7 +2,7 @@
 **制定日期**：2026-10-14
 **文档类型**：实验方案与协议（持续维护）
 **配置核对日期**：2026-11-12（Asia/Shanghai）
-**状态**：性质计算三轮正式2h矩阵及已批准加时视图已验收；开放生成repeat1已有3组验收、Qwen组已结束待验收，Codex下一批已完成配置与化学环境预检、尚未启动（2026-11-24）。成绩、消耗及来源见[结果台账](formal-experiment-results.md)。
+**状态**：性质计算三轮正式2h矩阵及已批准加时视图已验收；开放生成repeat1已有3组验收、Qwen组已结束待验收，下一批优先执行各harness的DeepSeek／GPT／Claude，后续新Qwen运行直接12h；已完成配置预检、尚未启动（2026-11-24）。成绩、消耗及来源见[结果台账](formal-experiment-results.md)。
 **初稿 Git 基线**：74e2b2e；后续条件变更在对应章节注明，不将初稿基线视为当前部署。
 
 维护规则：参数变化须在原章节记录日期、旧值/新值、证据及适用范围；历史运行仍使用其冻结条件。
@@ -92,7 +92,7 @@ Basic 51题完整清单由锁定包生成到 `configs/experiments/property-calcu
 - `open_generation_rdkit`：10题（旧14题删除4题，9个保留ID改名）。
 - `open_generation_xtb`：20题，任务ID不变。
 - 16个 harness/model 组合、skills_off、3次独立重复；30×16×3 = **1440 slots，48个run**。
-- 依次完成所有组合repeat1、repeat2、repeat3；每个Job并发2，Agent 7200秒、Verifier 180秒。
+- 依次推进repeat1、repeat2、repeat3；每轮先按Claude Code → Codex → Hermes → OpenClaw完成各harness的DeepSeek → GPT → Claude，再执行Qwen。每个Job并发2；非Qwen Agent 7200秒，新Qwen Agent 43200秒；Verifier均180秒。
 - 其余模型、high、64000单次响应参数、镜像、资源和重试条件沿用第5节。
 
 配置位于 `configs/experiments/open-generation/`。已完成包接口、配置物化、四镜像化学探测和
@@ -111,11 +111,34 @@ CREST评分留出余量；适用于RDKit及xTB两条track、全部16组合及rep
 
 旧状态为Claude Code后续队列执行中；现已全部结束，4组共120/120计分，其中Qwen尚待人工验收，不能把“无待恢复项”视作验收批准。依据为[结果台账](formal-experiment-results.md#22-repeat-1)及原始结果，历史冻结条件不变。
 
-按现有矩阵顺序，下一批候选为Codex × DeepSeek → Qwen → GPT → Claude的repeat1，各30题，仅skills_off，共120个slot。组间串行，每Job并发2；沿用Agent 7200秒、Verifier 180秒、4 CPU／6144 MiB、固定镜像、high与64000单次响应上限。首组目标为codex-deepseek-open-generation-repeat1；四个正式输出目录均不存在。
+按2026-11-24用户修订，旧顺序Codex × DeepSeek → Qwen → GPT → Claude改为优先DeepSeek → GPT → Claude；随后Hermes、OpenClaw各按同一三模型顺序完成repeat1，再进入延期的Qwen组。Claude Code三模型已完成，不重复派发。下一批Codex三组各30题，仅skills_off，共90个slot；组间串行，每Job并发2，Agent 7200秒、Verifier 180秒，4 CPU／6144 MiB、固定镜像、high与64000单次响应上限不变。
 
-本次准备已完成：16组合repeat1矩阵dry-run通过；Codex四份配置均成功物化；固定Codex镜像与宿主Verifier化学锁预检passed。物化及化学探测不调用provider，不创建正式Harbor Job；未执行模型端到端或正式评分，不表示下一批已验收或已启动。启动时仍须重新执行内置化学预检，并按原有凭据加载与正式目录冻结流程派发。
+矩阵入口新增`--models`、`--harnesses`筛选；开放生成默认先派发所有harness的三模型，再派发Qwen，筛选不改变优先顺序。性质计算默认顺序不变。下一批预览：
 
-[本机准备产物](../../run-artifacts/temporary/open-generation-next-batch-20261124/)包含四组物化结果、日志、chemistry-preflight.json、Qwen复审清单及[逐组命令](../../run-artifacts/temporary/open-generation-next-batch-20261124/commands.txt)。这些产物被Git忽略。确认下一批范围后按逐组命令启动；直接执行完整矩阵入口会先遇到已存在的Claude Code目录并停止，不能用它自动跳过已有组。前一组结束并核对30个slot完整性及错误分类后再进入下一组，异常停止待审。
+```bash
+bash scripts/experiments/run_formal_experiments.sh --subset open-generation \
+  --repeats 1 --harnesses codex --models deepseek gpt claude --dry-run
+```
+
+直接执行完整矩阵会遇到已存在的Claude Code目录并停止，不会自动跳过或覆盖；后续执行需显式筛选尚未启动的组合。前一组结束并核对30个slot完整性及错误分类后再进入下一组，异常停止待审。
+
+#### 2026-11-24 Qwen直接12h协议
+
+依据为用户当日调整，适用于开放生成全部harness后续尚未启动的Qwen原始轮：Agent预算由7200改为43200秒，从头单次运行12h，不再先跑2h、再对超时项另开12h补跑。四份被Git忽略的本机`vgb-qwen.config.yaml`已同步修改，Verifier仍180秒，其余冻结条件不变。性质计算及已冻结的运行、恢复／加时清单不受此变更影响。
+
+Claude Code × Qwen repeat1已经在旧7200秒协议下结束，继续作为2h历史观察、待验收；不把它改标为直接12h，也不自动重跑。该harness的新协议从下一次尚未启动的repeat生效；其他三个harness从尚未启动的repeat1生效。统计必须披露预算与协议来源，不把旧2h超时并入“12h未完成”，也不把新12h结果冒充统一2h基线。
+
+新Qwen运行结束后，按原生Trial的`agent_execution.started_at`至`finished_at`的Agent阶段时长分类（不使用含setup／Verifier的Trial生命周期，也不使用token或日志推测）：
+
+| 类别 | 判定 |
+| --- | --- |
+| 2h以内完成 | 正常完成且Agent时长≤7200秒；恰好2h归此类 |
+| 超过2h但不超过12h | 正常完成且7200秒<Agent时长≤43200秒；恰好12h归此类 |
+| 超过12h未完成 | 达到43200秒预算仍未完成、原生异常为AgentTimeoutError；计时可能含终止开销，不要求实测严格大于43200秒 |
+
+工程／评分故障、取消、仍运行及缺少有效原生时钟的记录单列待审，不强塞入以上三类。正常完成但得分0仍按时长归完成类；12h预算超时按协议计零并保留原生错误。三类按harness、repeat、RDKit／xTB分别报告数量、分数与token覆盖；2h完成率以全体预定slot为分母，并披露异常与缺失。现有均分／token／Trial生命周期均时口径保留，Agent时长仅用于新增分类。后续统计须实现此分类，当前`hai summary`尚未输出这三个分箱。
+
+修订前的[本机准备产物](../../run-artifacts/temporary/open-generation-next-batch-20261124/)保留为历史预检证据，其四组commands.txt顺序及Qwen 2h物化结果已过时，不可直接用于新批次。修订后四组共120份物化任务已逐一核对Agent 43200秒、Verifier 180秒，全部通过；32份本机配置核对确认仅开放生成四份Qwen预算变动。预览和核验证据见[本次准备产物](../../run-artifacts/temporary/open-generation-direct12h-20261124/)；未启动正式实验或执行新评分。
 
 ---
 
@@ -164,13 +187,13 @@ repeat1 两套迁移视图各1120条；后续repeat2/3为RC原生运行，共224
 ### 5.2 资源与超时配置
 
 > 2026-10-27 协议修订：下表 7200 秒仍适用于原始正式运行；仅获批 Repeat1 超时候选获得
-> 独立 43200 秒机会，见第 14 节。repeat2/3 与本机原始配置不因此改为 12 小时。
+> 独立 43200 秒机会，见第 14 节。该历史修订不改变repeat2/3；2026-11-24开放生成新Qwen原始轮的直接12h协议独立见第3.2节。
 
 | 参数 | 值 | 说明 |
 |------|-----|------|
 | CPU | 4 cores | `resources.profiles.*.cpus: 4` |
 | 内存 | 6144 MB | `resources.profiles.*.memory_mb: 6144` |
-| Agent 超时 | 7200 秒 (2 小时) | `task.agent_timeout_sec: 7200` |
+| Agent 超时 | 默认7200秒；2026-11-24起开放生成新Qwen原始轮43200秒 | `task.agent_timeout_sec`；直接12h及统计边界见第3.2节 |
 | Verifier 超时 | 性质计算120秒；开放生成180秒 | `task.verifier_timeout_sec`；2026-11-01开放生成修订见第3.2节 |
 | 并发 Trials | 2 | `resources.capacity.max_concurrent_trials: 2` |
 

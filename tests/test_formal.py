@@ -393,6 +393,42 @@ def test_matrix_cli_requires_explicit_subset(monkeypatch):
     assert error.value.code == 2
 
 
+def test_open_generation_priority_and_filtered_batch():
+    commands = matrix_commands('open-generation', (1,))
+    providers = [cmd[cmd.index('--formal-provider') + 1] for _, cmd in commands]
+    assert providers == ['deepseek', 'openai', 'anthropic'] * 4 + ['qwen'] * 4
+    batch = matrix_commands(
+        'open-generation', (1,), models=('claude', 'deepseek', 'gpt'), harnesses=('codex',),
+    )
+    assert [name for name, _ in batch] == [
+        f'codex-{provider}-open-generation-repeat1'
+        for provider in ('deepseek', 'openai', 'anthropic')
+    ]
+    for kwargs in ({'models': ('unknown',)}, {'models': ('qwen', 'qwen')},
+                   {'harnesses': ()}):
+        with pytest.raises(ValueError):
+            matrix_commands('open-generation', (1,), **kwargs)
+
+
+def test_matrix_cli_priority_batch_dry_run(monkeypatch, capsys):
+    from scripts.experiments.run_formal_matrix import main
+
+    monkeypatch.setattr('sys.argv', [
+        'matrix', '--subset', 'open-generation', '--repeats', '1',
+        '--harnesses', 'codex', '--models', 'claude', 'gpt', 'deepseek', '--dry-run',
+    ])
+    monkeypatch.setattr(
+        'scripts.experiments.run_formal_matrix.validate_formal_configs', lambda *_: None,
+    )
+    assert main() == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) == 3
+    for line, model in zip(lines, ('deepseek', 'gpt', 'claude'), strict=True):
+        assert f'/codex/vgb-{model}.config.yaml' in line
+        assert '--group skills_off' in line
+
+
+
 @pytest.mark.parametrize(
     ("subset", "repeat"),
     [("property-calculation", 2), ("open-generation", 1)],

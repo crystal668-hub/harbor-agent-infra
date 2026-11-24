@@ -61,6 +61,9 @@ def validate_formal_configs(workspace_root: Path, subset: str | None = None) -> 
 def matrix_commands(
     subset: str = "property-calculation",
     repeats: tuple[int, ...] = (1, 2, 3),
+    *,
+    models: tuple[str, ...] | None = None,
+    harnesses: tuple[str, ...] = HARNESSES,
 ) -> list[tuple[str, list[str]]]:
     from integrations.vgb.catalog import SUBSETS
 
@@ -68,36 +71,55 @@ def matrix_commands(
         raise ValueError("Choose a known subset and unique repeats")
     if any(r not in (1, 2, 3) for r in repeats):
         raise ValueError("Formal repeats must be 1, 2 or 3")
+    known_models = dict(MODELS)
+    if models is not None and (
+        not models or len(set(models)) != len(models) or set(models) - known_models.keys()
+    ):
+        raise ValueError("Choose unique known models")
+    if not harnesses or len(set(harnesses)) != len(harnesses) or set(harnesses) - set(HARNESSES):
+        raise ValueError("Choose unique known harnesses")
+    ordered_models = (
+        ("deepseek", "gpt", "claude", "qwen") if subset == "open-generation"
+        else tuple(known_models)
+    )
+    selected = tuple(m for m in ordered_models if models is None or m in models)
+    # Finish the three priority models across harnesses before the long Qwen phase.
+    phases = (
+        (tuple(m for m in selected if m != "qwen"), tuple(m for m in selected if m == "qwen"))
+        if subset == "open-generation" else (selected,)
+    )
     commands = []
     for repeat in sorted(repeats):
-        for harness in HARNESSES:
-            for template, provider in MODELS:
-                namespace = subset if subset == "open-generation" else ""
-                name = formal_run_name(harness, provider, repeat, namespace=namespace)
-                commands.append(
-                    (
-                        name,
-                        [
-                            "uv",
-                            "run",
-                            "--locked",
-                            "--python",
-                            "3.12",
-                            "hai",
-                            "run",
-                            "--config",
-                            f"configs/experiments/{subset}/{harness}/vgb-{template}.config.yaml",
-                            "--formal-root",
-                            "run-artifacts/formal",
-                            "--group",
-                            "skills_off",
-                            "--formal-provider",
-                            provider,
-                            "--formal-repeat",
-                            str(repeat),
-                        ],
+        for phase in phases:
+            for harness in harnesses:
+                for template in phase:
+                    provider = known_models[template]
+                    namespace = subset if subset == "open-generation" else ""
+                    name = formal_run_name(harness, provider, repeat, namespace=namespace)
+                    commands.append(
+                        (
+                            name,
+                            [
+                                "uv",
+                                "run",
+                                "--locked",
+                                "--python",
+                                "3.12",
+                                "hai",
+                                "run",
+                                "--config",
+                                f"configs/experiments/{subset}/{harness}/vgb-{template}.config.yaml",
+                                "--formal-root",
+                                "run-artifacts/formal",
+                                "--group",
+                                "skills_off",
+                                "--formal-provider",
+                                provider,
+                                "--formal-repeat",
+                                str(repeat),
+                            ],
+                        )
                     )
-                )
     return commands
 
 
@@ -107,6 +129,8 @@ def main() -> int:
         "--subset", choices=("property-calculation", "open-generation"), required=True
     )
     parser.add_argument("--repeats", type=int, nargs="+", choices=(1, 2, 3))
+    parser.add_argument("--models", nargs="+", choices=tuple(dict(MODELS)))
+    parser.add_argument("--harnesses", nargs="+", choices=HARNESSES)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--interactive", action="store_true")
     args = parser.parse_args()
@@ -116,7 +140,11 @@ def main() -> int:
         repeats = tuple(
             args.repeats or ((2, 3) if args.subset == "property-calculation" else (1, 2, 3))
         )
-        commands = matrix_commands(args.subset, repeats)
+        commands = matrix_commands(
+            args.subset, repeats,
+            models=tuple(args.models) if args.models is not None else None,
+            harnesses=tuple(args.harnesses) if args.harnesses is not None else HARNESSES,
+        )
     except ValueError as exc:
         parser.error(str(exc))
     for name, command in commands:

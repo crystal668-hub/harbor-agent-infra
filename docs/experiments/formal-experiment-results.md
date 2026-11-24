@@ -559,6 +559,8 @@ RC迁移后的当前入口见本节。早期 `effective-scope-state.json` 是历
 
 2026-11-24终态更新：旧状态“Qwen运行中”改为“已结束待验收”。串行队列于上海时间08:15结束，Qwen原始轮30/30计分；RDKit正常完成9项、超时协议零分1项，xTB正常完成2项、超时协议零分18项。19项原生执行错误保留，token及Trial计时覆盖均为30/30。今日重新执行hai summary与hai audit，0个待恢复／待审／批准slot；根结果仍无protocol_round_status=accepted，故已验收计数维持3/16。依据见[终态复核](../audit/2026-11-23-audit-open-generation-execution-behavior.md#2026-11-24-qwen终态复核)及[本次审计](../../run-artifacts/temporary/open-generation-next-batch-20261124/qwen-audit.json)。未重跑、重评或改写原始结果。下一批Codex repeat1的准备范围见[实验方案](formal-experiment-plan.md#2026-11-24下一批准备)。
 
+2026-11-24后续计划修订：优先各harness的DeepSeek → GPT → Claude，Qwen延后；新Qwen原始轮直接使用43200秒上限，并按Agent阶段时长分为≤2h完成、>2h且≤12h完成、达到12h预算未完成三类。上表Claude Code × Qwen repeat1仍为旧2h历史观察，不能改归12h未完成。适用范围与异常单列口径见[协议修订](formal-experiment-plan.md#2026-11-24-qwen直接12h协议)。
+
 ### 2.3 Repeat 2
 
 #### 2.3.1 RDKit（10题）
