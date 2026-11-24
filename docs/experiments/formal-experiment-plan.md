@@ -2,7 +2,7 @@
 **制定日期**：2026-10-14
 **文档类型**：实验方案与协议（持续维护）
 **配置核对日期**：2026-11-12（Asia/Shanghai）
-**状态**：性质计算三轮正式2h矩阵及已批准加时视图已验收；开放生成repeat1已有3组验收、Qwen组已结束待验收，默认优先各harness的DeepSeek／GPT／Claude，后续新Qwen运行直接12h；用户另指定当前Codex批次原始轮均已结束，Claude两次恢复已结束并合并待验收，RDKit 010按额度耗尽后的条件授权计能力零分、DeepSeek延期（2026-11-24）。成绩、消耗及来源见[结果台账](formal-experiment-results.md)。
+**状态**：性质计算三轮正式2h矩阵及已批准加时视图已验收；开放生成repeat1已有5组验收、Qwen组已结束待验收，默认优先各harness的DeepSeek／GPT／Claude，后续新Qwen运行直接12h；用户另指定当前Codex批次原始轮均已结束，GPT原始轮与Claude合并代表均已验收，RDKit 010按额度耗尽后的条件授权计能力零分、DeepSeek延期（2026-11-24）。成绩、消耗及来源见[结果台账](formal-experiment-results.md)。
 **初稿 Git 基线**：74e2b2e；后续条件变更在对应章节注明，不将初稿基线视为当前部署。
 
 维护规则：参数变化须在原章节记录日期、旧值/新值、证据及适用范围；历史运行仍使用其冻结条件。
@@ -86,7 +86,7 @@ property_calculation_advanced_019_azulene_internal_conversion_rate
 ```
 Basic 51题完整清单由锁定包生成到 `configs/experiments/property-calculation/`，不另维护手写列表。
 
-### 3.2 开放生成（repeat1已验收3组、另1组已结束待验收）
+### 3.2 开放生成（repeat1已验收5组、另1组已结束待验收）
 
 2026-10-30 从预留阶段改为正式计划，使用同一 RC 包：
 - `open_generation_rdkit`：10题（旧14题删除4题，9个保留ID改名）。

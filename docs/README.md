@@ -33,6 +33,7 @@
 - [正式实验结果台账](experiments/formal-experiment-results.md)：性质计算历史视图与开放生成RDKit／xTB分轨的得分、token、用时及来源。
 - [开放生成首组验收](acceptance/2026-11-22-acceptance-open-generation-repeat1-claude-code-deepseek.md)：Claude Code × DeepSeek repeat1的30个slot、两项超时协议零分及逐项证据。
 - [开放生成Claude／GPT验收](acceptance/2026-11-23-acceptance-open-generation-repeat1-claude-code-claude-gpt.md)：两组各30/30计分、分轨指标与验收前后audit；Claude保留一项超时协议零分。
+- [开放生成Codex GPT／Claude验收](acceptance/2026-11-24-acceptance-open-generation-repeat1-codex-gpt-claude.md)：两组各30/30计分，GPT原始轮与Claude合并代表已验收；Claude保留人工能力零分及原生错误。
 - [最终验收slot元数据复核](audit/2026-11-19-audit-final-slot-metadata-restoration.md)：按Repeat3→2→1恢复22个不同Trial的token，更新13行台账，保留冻结源及无法恢复项的证据边界。
 - [Docker容器删除阻塞诊断](audit/2026-11-20-audit-docker-container-removal.md)：孤儿层空间回收、Basic 002数百万目录生成原因及containerd同步GC等待链。
 - [Repeat3 12h超时补跑准备](experiments/2026-11-19-plan-repeat3-timeout12h.md)：38项加时补跑已完成并验收；临时接续入口已退役，批准与运行证据保留。

@@ -2,7 +2,7 @@
 
 日期：2026-11-24（Asia/Shanghai）
 类型：audit（恢复结果与协议转换诊断）
-状态：batch2仍为空回答且恢复额度2/2耗尽，已按用户条件裁定能力零分；合并快照30/30计分、audit无待处理项，尚未正式验收。
+状态：batch2仍为空回答且恢复额度2/2耗尽，已按用户条件裁定能力零分；合并快照30/30计分、audit无待处理项，后续已按用户授权正式验收（见文末）。
 
 ## 恢复结果
 
@@ -54,3 +54,5 @@ batch2仅派发RDKit 010，xTB 010的成功结果保留；Agent 7200秒、Verifi
 `hai merge`发布`codex-anthropic-open-generation-repeat1-merged`：28个原始代表＋xTB 010的batch1成功代表＋RDKit 010的batch2人工零分代表，共30/30计分。RDKit／xTB均分分别87.37／85.03；token与Trial计时均覆盖30/30。原生RDKit执行错误仍保留1项，原始轮与两次恢复的全部历史证据保留；新增裁定及合并后源Trial／日志／Verifier文件哈希复核不变。没有运行第3次恢复。
 
 合并预览无冲突；batch2裁定后audit与merged audit均退出0、0项待审／可替代／批准恢复。尚未写入protocol_round_status=accepted，不将合并结案视作正式验收。证据：[条件裁定及额度](../../run-artifacts/audit/open-generation-codex-claude-recovery-20261124/batch2/terminal-disposition.json)、[合并预览](../../run-artifacts/audit/open-generation-codex-claude-recovery-20261124/batch2/merge-preview.json)、[合并后audit](../../run-artifacts/audit/open-generation-codex-claude-recovery-20261124/batch2/merged-audit.json)、[summary](../../run-artifacts/audit/open-generation-codex-claude-recovery-20261124/batch2/merged-summary.json)。上方“待审／未合并”均为此前快照，最终状态以本节为准。
+
+2026-11-24后续验收：用户授权完成Codex × GPT／Claude最终统计与验收；Claude最终合并代表已新增protocol_round_status=accepted，原始轮、恢复批次及本审计历史快照保持不变。最终分轨统计、逐项核验、源证据保护哈希及验收收据见[正式验收记录](../acceptance/2026-11-24-acceptance-open-generation-repeat1-codex-gpt-claude.md)。
