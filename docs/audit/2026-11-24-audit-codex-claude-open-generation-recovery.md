@@ -2,7 +2,7 @@
 
 日期：2026-11-24（Asia/Shanghai）
 类型：audit（恢复结果与协议转换诊断）
-状态：batch1已结束；xTB 010恢复有效，RDKit 010再次空回答待审。未发布合并快照、未验收、未批准或启动batch2。
+状态：batch2仍为空回答且恢复额度2/2耗尽，已按用户条件裁定能力零分；合并快照30/30计分、audit无待处理项，尚未正式验收。
 
 ## 恢复结果
 
@@ -38,3 +38,19 @@
 ## 证据
 
 本机忽略目录中的[原始及恢复结果与日志哈希](../../run-artifacts/audit/open-generation-codex-claude-recovery-20261124/batch1-review-evidence.json)、[恢复审计](../../run-artifacts/audit/open-generation-codex-claude-recovery-20261124/batch1-post-audit.json)、[合并预览](../../run-artifacts/audit/open-generation-codex-claude-recovery-20261124/batch1-merge-preview.json)、[离线探测脚本](../../run-artifacts/audit/open-generation-codex-claude-recovery-20261124/refusal-conversion-probe.py)及[六用例事件输出](../../run-artifacts/audit/open-generation-codex-claude-recovery-20261124/refusal-conversion-probe.json)。仅将聚合结果及诊断边界写入文档，不纳入私有评分数据或凭据。
+
+## 后续批准：RDKit 010最后一次恢复
+
+2026-11-24用户将batch1的RDKit 010再次判为工程错误，批准第2次恢复；同时明确若第2次仍为空回答且已耗尽两次恢复额度，则改按能力失败计0，不再恢复。这是对当前失败的新裁定与后续条件授权，不改变上方安全拒答未证实的诊断结论。
+
+batch2仅派发RDKit 010，xTB 010的成功结果保留；Agent 7200秒、Verifier 180秒、模型／镜像／输入不变。dry-run通过，批准绑定batch1 Trial及结果、条件、日志哈希，budget_used=1、next_ordinal=2。为定位原始冻结Job，本机恢复配置仅将run.output_dir指向原始正式目录，不改变实际任务条件；配置变更及哈希保存在证据目录。
+
+[最终恢复批准及条件授权](../../run-artifacts/audit/open-generation-codex-claude-recovery-20261124/batch2/authorization.json)、[启动记录](../../run-artifacts/audit/open-generation-codex-claude-recovery-20261124/batch2/launch.json)。本节启动状态不预记为再次空回答或恢复成功，需终态核实后才能应用计零条件。
+
+## batch2终态与条件裁定应用
+
+2026-11-24 20:32:59（上海），最后一次RDKit 010恢复结束，Trial 8760e98d-5233-4885-8129-ee0339b286d7仍为VgbVerifierError。原生会话再次记录空assistant output_text及task_complete，input 15291、output 0，无工具调用；共享工程替代账本确认ordinal 1、2均已完成派发，恢复额度2/2耗尽。按上述用户条件授权写入operator-scoring-disposition.json，category=capability、score=0、further_reruns_allowed=false，绑定当前Trial、评分证据与原日志哈希。此为人工能力零分，不冒充官方VGB评分，也不宣称安全拒答根因已证实。
+
+`hai merge`发布`codex-anthropic-open-generation-repeat1-merged`：28个原始代表＋xTB 010的batch1成功代表＋RDKit 010的batch2人工零分代表，共30/30计分。RDKit／xTB均分分别87.37／85.03；token与Trial计时均覆盖30/30。原生RDKit执行错误仍保留1项，原始轮与两次恢复的全部历史证据保留；新增裁定及合并后源Trial／日志／Verifier文件哈希复核不变。没有运行第3次恢复。
+
+合并预览无冲突；batch2裁定后audit与merged audit均退出0、0项待审／可替代／批准恢复。尚未写入protocol_round_status=accepted，不将合并结案视作正式验收。证据：[条件裁定及额度](../../run-artifacts/audit/open-generation-codex-claude-recovery-20261124/batch2/terminal-disposition.json)、[合并预览](../../run-artifacts/audit/open-generation-codex-claude-recovery-20261124/batch2/merge-preview.json)、[合并后audit](../../run-artifacts/audit/open-generation-codex-claude-recovery-20261124/batch2/merged-audit.json)、[summary](../../run-artifacts/audit/open-generation-codex-claude-recovery-20261124/batch2/merged-summary.json)。上方“待审／未合并”均为此前快照，最终状态以本节为准。

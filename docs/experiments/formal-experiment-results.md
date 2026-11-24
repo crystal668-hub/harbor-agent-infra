@@ -2,7 +2,7 @@
 
 **文档类型**：实验结果记录（持续维护）
 **最后核对日期**：2026-11-24（Asia/Shanghai）
-**状态**：性质计算三轮正式2h矩阵已验收48/48组；开放生成repeat1原始轮已结束6/16、已验收3/16（Claude Code × DeepSeek／Claude／GPT）；Qwen已结束待验收；Codex × GPT已结束待验收，Claude原始轮及batch1已结束：xTB 010恢复有效、RDKit 010再次空回答待审；其余10组合及repeat2/3未启动（2026-11-24核对）。
+**状态**：性质计算三轮正式2h矩阵已验收48/48组；开放生成repeat1原始轮已结束6/16、已验收3/16（Claude Code × DeepSeek／Claude／GPT）；Qwen已结束待验收；Codex × GPT已结束待验收，Claude两次恢复结束并合并，30/30计分、待正式验收；其余10组合及repeat2/3未启动（2026-11-24核对）。
 **协议**：[正式实验方案](formal-experiment-plan.md)。本文件记录统计视图和来源；原始Trial、评分细节与私有答案只保存在本机忽略的产物目录，不纳入版本控制。
 
 ## 1. 性质计算
@@ -518,7 +518,7 @@ RC迁移后的当前入口见本节。早期 `effective-scope-state.json` 是历
 | Codex | DeepSeek | 未启动 | — | — | — |
 | Codex | Qwen | 未启动 | — | — | — |
 | Codex | GPT | 已结束待验收 | — | — | — |
-| Codex | Claude | batch1结束；RDKit 010待审 | — | — | — |
+| Codex | Claude | 已合并待验收 | 10 / 10；87.37 | 44,778（10/10） | 0.83（10/10） |
 | Hermes | DeepSeek | 未启动 | — | — | — |
 | Hermes | Qwen | 未启动 | — | — | — |
 | Hermes | GPT | 未启动 | — | — | — |
@@ -539,7 +539,7 @@ RC迁移后的当前入口见本节。早期 `effective-scope-state.json` 是历
 | Codex | DeepSeek | 未启动 | — | — | — |
 | Codex | Qwen | 未启动 | — | — | — |
 | Codex | GPT | 已结束待验收 | — | — | — |
-| Codex | Claude | batch1结束；RDKit 010待审 | — | — | — |
+| Codex | Claude | 已合并待验收 | 20 / 20；85.03 | 770,219（20/20） | 28.41（20/20） |
 | Hermes | DeepSeek | 未启动 | — | — | — |
 | Hermes | Qwen | 未启动 | — | — | — |
 | Hermes | GPT | 未启动 | — | — | — |
@@ -568,6 +568,8 @@ RC迁移后的当前入口见本节。早期 `effective-scope-state.json` 是历
 两项hai recover dry-run均通过，已启动`codex-anthropic-open-generation-repeat1-recovery-batch1`，两个Trial容器均确认运行。仅skills_off、第1/2次工程替代、Agent 7200秒、Verifier 180秒、并发2，未改模型、提示或镜像，未自动合并／验收。证据：[用户批准与源哈希](../../run-artifacts/audit/open-generation-codex-claude-recovery-20261124/authorization.json)、[冻结批准清单](../../run-artifacts/audit/open-generation-codex-claude-recovery-20261124/approved-manifest.json)、[启动记录](../../run-artifacts/audit/open-generation-codex-claude-recovery-20261124/launch.json)、[实时恢复状态](../../run-artifacts/formal/codex-anthropic-open-generation-repeat1-recovery-batch1/recovery-state.json)。原清单保存在证据目录manifest-before-approval.json；恢复完成后另行审计代表选择。
 
 2026-11-24 batch1复核：两项恢复均已结束，xTB 010正常完成、官方VGB得分1.0；RDKit 010再次空回答，input 15291／output 0，Agent阶段11.425秒，未获得评分。hai audit仍有1项待审、无批准恢复；合并dry-run无冲突但RDKit仍为scoring_pending，未发布合并或验收。安全拒答尚无直接证据；当前协议转换可丢失独立refusal字段，不能仅由空文本认定或排除拒答，详见[恢复复核与空回答诊断](../audit/2026-11-24-audit-codex-claude-open-generation-recovery.md)。
+
+2026-11-24 batch2结案：用户再次批准RDKit 010为工程错误，并授权“最后一次仍空且额度耗尽则能力零分”。batch2再次input 15291／output 0，已确认2/2次工程替代耗尽，按授权记录operator_capability_zero=0、不再恢复。发布`codex-anthropic-open-generation-repeat1-merged`，28项原始＋xTB 010 batch1＋RDKit 010 batch2构成30/30计分；1项原生错误保留，merged audit无待处理项，尚未正式验收。安全拒答仍未证实，历史失败分类及证据未改写；详见[最终裁定与合并记录](../audit/2026-11-24-audit-codex-claude-open-generation-recovery.md#batch2终态与条件裁定应用)。
 
 ### 2.3 Repeat 2
 
