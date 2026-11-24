@@ -114,6 +114,8 @@ slot 级单个裁定字段。每项包含原自动分类、人工裁定、证据
 }
 ```
 
+2026-11-24：对Codex非零退出后误评分的中断进度说明，人工恢复批准可绑定ATIF文本、原生结果与Verifier产物；仅接受与该文本完全一致的parse_error零分，拒绝正分、包含FINAL ANSWER的文本、过时哈希及正常超时。支持preinstalled Codex的import_path身份；原始评分和自动分类保留。此路径仅用于显式批准的工程替代，不更改最终答案识别或加时补跑默认规则。
+
 `trial_binding()`（recovery/review.py）计算 Trial、结果和条件绑定；它只生成身份，
 不授予批准。已有替代历史而共享账本尚未登记时，`history` 必须逐项提供原生失败结果的
 `path` 和 `sha256`；运行不会仅凭 `substitution_count` 导入消耗。

@@ -133,7 +133,10 @@ def reviews_by_attempt(plan: dict, path: Path | None) -> dict:
     return decisions
 
 
-def invalid_answer_review(path: Path, slot: dict, decision: dict, outcome: dict) -> bool:
+def invalid_answer_review(
+    path: Path, slot: dict, decision: dict, outcome: dict, *,
+    allow_interrupted_progress: bool = False,
+) -> bool:
     """Permit an explicitly audited error/progress message, never a valid scored answer."""
     evidence = decision.get("invalid_answer")
     if evidence is None:
@@ -141,6 +144,21 @@ def invalid_answer_review(path: Path, slot: dict, decision: dict, outcome: dict)
     trial = read_object(path)
     answer = final_answer(path.parent / "agent", slot["harness"])
     kind = (trial.get("exception_info") or {}).get("exception_type")
+    if (answer is None and allow_interrupted_progress and slot["harness"] == "codex"
+            and kind == "NonZeroAgentExitCodeError"):
+        from harbor_agent_infra.resume.answers import FinalAnswer
+        from integrations.vgb.agent_output import response_from_atif_trajectory
+
+        trajectory = path.parent / "agent" / "trajectory.json"
+        text = response_from_atif_trajectory(trajectory, agent_name="codex")
+        artifact = read_object(path.parent / "verifier" / "vgb-evaluation.json")
+        domain = artifact.get("domain_result") or {}
+        if (artifact.get("vgb_status") != "scored"
+                or domain.get("scores", {}).get("score") != 0
+                or domain.get("failure_type") != "parse_error"
+                or domain.get("raw_answer", {}).get("response") != text):
+            raise ValueError("Interrupted progress review lacks matching parse-error zero")
+        answer = FinalAnswer(text, str(trajectory))
     if (
         not isinstance(evidence, dict)
         or decision.get("category") != "engineering"

@@ -50,12 +50,18 @@ def validate_approval(manifest, slot) -> dict:
         from harbor_agent_infra.timeout_rerun.outcomes import invalid_answer_review
 
         harness = (trial.get("config", {}).get("agent") or {}).get("name")
+        if not harness:
+            harness = {
+                "adapters.preinstalled:CodexAgent": "codex",
+                "adapters.codex:CodexAgent": "codex",
+            }.get((trial.get("config", {}).get("agent") or {}).get("import_path"))
         accepted = (
             invalid_answer_review(
                 path,
                 {"harness": harness},
                 decision,
                 {"status": "completed", "score": (domain or {}).get("scores", {}).get("score", 0)},
+                allow_interrupted_progress=True,
             )
             if harness
             else False
