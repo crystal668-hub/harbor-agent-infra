@@ -2,7 +2,7 @@
 
 日期：2026-11-23（Asia/Shanghai）
 类型：audit（执行日志与实时资源诊断）
-状态：已完成本范围只读分析；截至2026-11-23 23:15，Qwen仍在运行，Agent上限结束的10个xTB及RDKit 009均有AgentTimeoutError；工具数值异常根因未独立复现，结论不代替Qwen最终审计或验收。
+状态：2026-11-23首次诊断及2026-11-24 Qwen终态复核已完成；Qwen 30/30 Trial均计分，19项AgentTimeoutError按协议零分。hai audit无待恢复slot，但原生执行错误保留；正式轮尚未人工验收。
 
 ## Material Passport
 
@@ -143,3 +143,18 @@ Reproducibility：本次不重跑实验或数值工具；状态为ANALYZED，非
 逐题会话行号、原会话哈希、工具错误样例和每任务sleep统计保存在[Qwen后续全量快照](../../run-artifacts/audit/open-generation-behavior-20261123/qwen-followup.json)。10个xTB超时slot的主会话显式` sleep N `总计约394.6分钟；连同RDKit 009，11个超时任务合计约441.5分钟。它们可能和后台计算重叠，不能直接解释为纯空闲时间。快照计数按根Trial目录核对，不补写或替代仍在运行的根`results.json`。
 
 23:18再次只读核对：xTB 011/012仍有活动容器且无最终`result.json`，另外8个剩余slot尚未启动。两个容器采样CPU分别约3.0%和1.9%，表示采样瞬间计算占用低；这不能外推整个Trial的运行状态，也不把它们预记为超时。Qwen根`results.json`在Job结束前仍为空，10个已确认超时来自Trial旁原生`result.json`和Agent阶段时钟。
+
+## 2026-11-24 Qwen终态复核
+
+串行队列于2026-11-24 08:15（上海）结束；Qwen run于同一时刻完成，进程exit 0。最终30个slot全部有原生Trial和评分，队列无活动容器。
+
+| Track | 正常完成 | 超时协议零分 | 计分覆盖 | 均分（百分制） | 平均 input+output tokens / slot | 平均 Trial 用时 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| RDKit（10题） | 9 | 1 | 10/10 | 85.86 | 2,837,888（10/10） | 36.29分钟（10/10） |
+| xTB（20题） | 2 | 18 | 20/20 | 8.29 | 7,843,534（20/20） | 115.45分钟（20/20） |
+
+最终Qwen xTB的20题没有“未结束”项：正常完成的仅 xTB 012 Fukui carbon site（1.0）和 xTB 018 Ritonavir optimized energy（约0.6574）；另外18题均为7200秒 `AgentTimeoutError`，按冻结协议以`protocol_zero`计0。RDKit 009是RDKit中唯一的超时，其余9题正常完成。总计11项正常完成、19项超时，均有评分记录；Trial 生命周期错误仍为19。
+
+对Qwen运行**最终态**执行`hai audit`，退出0，输出见[Qwen终态audit](../../run-artifacts/audit/open-generation-repeat1-claude-code-qwen-20261124/audit.json)：恢复清单0个failed/pending slot、0个可替代slot、0个批准slot。该结果表示无需恢复派发，不代表19个原生执行失败被清除，也不等于本组已经人工验收。根`results.json`仍无`protocol_round_status=accepted`；需与已验收组区分。
+
+终态指标按`hai summary`逐track与原生结果核对；完整Trial ID、异常分类、每题token/时间和结果哈希保存在[Qwen终态快照](../../run-artifacts/audit/open-generation-behavior-20261123/qwen-final.json)。上面的23:15／23:18活动状态是历史快照，不能覆盖本节终态复核。此前逐任务执行策略分析依然适用于19项超时；其中xTB 003观察到的2次OOM kill保留为该单个trial的直接资源证据，不外推为全部18项的共同原因。
