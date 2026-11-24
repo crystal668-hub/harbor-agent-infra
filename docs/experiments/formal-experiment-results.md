@@ -2,7 +2,7 @@
 
 **文档类型**：实验结果记录（持续维护）
 **最后核对日期**：2026-11-24（Asia/Shanghai）
-**状态**：性质计算三轮正式2h矩阵已验收48/48组；开放生成repeat1已结束4/16、已验收3/16（Claude Code × DeepSeek／Claude／GPT）；Qwen已结束待验收；Codex × GPT运行中、Claude排队，其余10组合及repeat2/3未启动（2026-11-24核对）。
+**状态**：性质计算三轮正式2h矩阵已验收48/48组；开放生成repeat1原始轮已结束6/16、已验收3/16（Claude Code × DeepSeek／Claude／GPT）；Qwen已结束待验收；Codex × GPT已结束待验收，Claude原始轮已结束、两项获批工程恢复运行中；其余10组合及repeat2/3未启动（2026-11-24核对）。
 **协议**：[正式实验方案](formal-experiment-plan.md)。本文件记录统计视图和来源；原始Trial、评分细节与私有答案只保存在本机忽略的产物目录，不纳入版本控制。
 
 ## 1. 性质计算
@@ -517,8 +517,8 @@ RC迁移后的当前入口见本节。早期 `effective-scope-state.json` 是历
 | Claude Code | Claude | 已验收 | 10 / 10；95.75 | 69,463（10/10） | 0.55（10/10） |
 | Codex | DeepSeek | 未启动 | — | — | — |
 | Codex | Qwen | 未启动 | — | — | — |
-| Codex | GPT | 进行中 | — | — | — |
-| Codex | Claude | 排队未启动 | — | — | — |
+| Codex | GPT | 已结束待验收 | — | — | — |
+| Codex | Claude | 原始轮结束；两项恢复中 | — | — | — |
 | Hermes | DeepSeek | 未启动 | — | — | — |
 | Hermes | Qwen | 未启动 | — | — | — |
 | Hermes | GPT | 未启动 | — | — | — |
@@ -538,8 +538,8 @@ RC迁移后的当前入口见本节。早期 `effective-scope-state.json` 是历
 | Claude Code | Claude | 已验收 | 20 / 20；82.97 | 1,889,126（20/20） | 52.51（20/20） |
 | Codex | DeepSeek | 未启动 | — | — | — |
 | Codex | Qwen | 未启动 | — | — | — |
-| Codex | GPT | 进行中 | — | — | — |
-| Codex | Claude | 排队未启动 | — | — | — |
+| Codex | GPT | 已结束待验收 | — | — | — |
+| Codex | Claude | 原始轮结束；两项恢复中 | — | — | — |
 | Hermes | DeepSeek | 未启动 | — | — | — |
 | Hermes | Qwen | 未启动 | — | — | — |
 | Hermes | GPT | 未启动 | — | — | — |
@@ -562,6 +562,10 @@ RC迁移后的当前入口见本节。早期 `effective-scope-state.json` 是历
 2026-11-24后续计划修订：优先各harness的DeepSeek → GPT → Claude，Qwen延后；新Qwen原始轮直接使用43200秒上限，并按Agent阶段时长分为≤2h完成、>2h且≤12h完成、达到12h预算未完成三类。上表Claude Code × Qwen repeat1仍为旧2h历史观察，不能改归12h未完成。适用范围与异常单列口径见[协议修订](formal-experiment-plan.md#2026-11-24-qwen直接12h协议)。
 
 2026-11-24 11:40（上海）按用户最新安排启动Codex × GPT → Claude串行批次；DeepSeek明确延期，Qwen不在本批。GPT已进入启动流程、化学预检通过；Claude须等前组30个唯一slot计分完整且audit无待处理项后接续。本记录仅说明启动与排队，不计作完成或验收；实时状态见[本机队列](../../run-artifacts/temporary/open-generation-codex-gpt-claude-20261124/status.json)。
+
+2026-11-24恢复更新：GPT、Claude两组原始轮均已结束；依次hai audit，GPT无待处理项，Claude的RDKit 010、xTB 010为待审项。用户明确裁定两项均为工程错误并批准恢复；原自动分类不改写，批准绑定原始Trial UUID、原生结果／条件及日志哈希。RDKit为空原生回答、0输出token，尚不能区分上游与桥接根因；xTB在宽泛pkill命令后退出143，已有零分来自被中断的进度说明，不是有效最终提交。原始结果、错误及评分保留。
+
+两项hai recover dry-run均通过，已启动`codex-anthropic-open-generation-repeat1-recovery-batch1`，两个Trial容器均确认运行。仅skills_off、第1/2次工程替代、Agent 7200秒、Verifier 180秒、并发2，未改模型、提示或镜像，未自动合并／验收。证据：[用户批准与源哈希](../../run-artifacts/audit/open-generation-codex-claude-recovery-20261124/authorization.json)、[冻结批准清单](../../run-artifacts/audit/open-generation-codex-claude-recovery-20261124/approved-manifest.json)、[启动记录](../../run-artifacts/audit/open-generation-codex-claude-recovery-20261124/launch.json)、[实时恢复状态](../../run-artifacts/formal/codex-anthropic-open-generation-repeat1-recovery-batch1/recovery-state.json)。原清单保存在证据目录manifest-before-approval.json；恢复完成后另行审计代表选择。
 
 ### 2.3 Repeat 2
 
