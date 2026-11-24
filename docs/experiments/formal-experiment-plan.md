@@ -2,7 +2,7 @@
 **制定日期**：2026-10-14
 **文档类型**：实验方案与协议（持续维护）
 **配置核对日期**：2026-11-12（Asia/Shanghai）
-**状态**：性质计算三轮正式2h矩阵及已批准加时视图已验收；开放生成repeat1已有3组验收、Qwen组进行中。成绩、消耗及来源见[结果台账](formal-experiment-results.md)。
+**状态**：性质计算三轮正式2h矩阵及已批准加时视图已验收；开放生成repeat1已有3组验收、Qwen组已结束待验收，Codex下一批已完成配置与化学环境预检、尚未启动（2026-11-24）。成绩、消耗及来源见[结果台账](formal-experiment-results.md)。
 **初稿 Git 基线**：74e2b2e；后续条件变更在对应章节注明，不将初稿基线视为当前部署。
 
 维护规则：参数变化须在原章节记录日期、旧值/新值、证据及适用范围；历史运行仍使用其冻结条件。
@@ -86,7 +86,7 @@ property_calculation_advanced_019_azulene_internal_conversion_rate
 ```
 Basic 51题完整清单由锁定包生成到 `configs/experiments/property-calculation/`，不另维护手写列表。
 
-### 3.2 开放生成（repeat1已验收3组、Qwen运行中）
+### 3.2 开放生成（repeat1已验收3组、另1组已结束待验收）
 
 2026-10-30 从预留阶段改为正式计划，使用同一 RC 包：
 - `open_generation_rdkit`：10题（旧14题删除4题，9个保留ID改名）。
@@ -106,6 +106,16 @@ CREST评分留出余量；适用于RDKit及xTB两条track、全部16组合及rep
 验收结果：31项相关测试通过，16份配置物化的480份任务定义均为Verifier 180秒、Agent 7200秒，
 矩阵dry-run生成48个独立目标；本机证据位于 `run-artifacts/temporary/open-generation-timeout-20261101/`。
 2026-11-13 归档路径整理：证据目录从 `run-artifacts/open-generation-timeout-20261101/` 移入 `temporary/`；目录内容及本节验收范围未改。
+
+#### 2026-11-24下一批准备
+
+旧状态为Claude Code后续队列执行中；现已全部结束，4组共120/120计分，其中Qwen尚待人工验收，不能把“无待恢复项”视作验收批准。依据为[结果台账](formal-experiment-results.md#22-repeat-1)及原始结果，历史冻结条件不变。
+
+按现有矩阵顺序，下一批候选为Codex × DeepSeek → Qwen → GPT → Claude的repeat1，各30题，仅skills_off，共120个slot。组间串行，每Job并发2；沿用Agent 7200秒、Verifier 180秒、4 CPU／6144 MiB、固定镜像、high与64000单次响应上限。首组目标为codex-deepseek-open-generation-repeat1；四个正式输出目录均不存在。
+
+本次准备已完成：16组合repeat1矩阵dry-run通过；Codex四份配置均成功物化；固定Codex镜像与宿主Verifier化学锁预检passed。物化及化学探测不调用provider，不创建正式Harbor Job；未执行模型端到端或正式评分，不表示下一批已验收或已启动。启动时仍须重新执行内置化学预检，并按原有凭据加载与正式目录冻结流程派发。
+
+[本机准备产物](../../run-artifacts/temporary/open-generation-next-batch-20261124/)包含四组物化结果、日志、chemistry-preflight.json、Qwen复审清单及[逐组命令](../../run-artifacts/temporary/open-generation-next-batch-20261124/commands.txt)。这些产物被Git忽略。确认下一批范围后按逐组命令启动；直接执行完整矩阵入口会先遇到已存在的Claude Code目录并停止，不能用它自动跳过已有组。前一组结束并核对30个slot完整性及错误分类后再进入下一组，异常停止待审。
 
 ---
 
