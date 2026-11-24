@@ -2,7 +2,7 @@
 
 **文档类型**：实验结果记录（持续维护）
 **最后核对日期**：2026-11-24（Asia/Shanghai）
-**状态**：性质计算三轮正式2h矩阵已验收48/48组；开放生成repeat1已结束4/16、已验收3/16（Claude Code × DeepSeek／Claude／GPT）；Qwen已结束待验收，其余12组合及repeat2/3未启动（2026-11-24核对）。
+**状态**：性质计算三轮正式2h矩阵已验收48/48组；开放生成repeat1已结束4/16、已验收3/16（Claude Code × DeepSeek／Claude／GPT）；Qwen已结束待验收；Codex × GPT运行中、Claude排队，其余10组合及repeat2/3未启动（2026-11-24核对）。
 **协议**：[正式实验方案](formal-experiment-plan.md)。本文件记录统计视图和来源；原始Trial、评分细节与私有答案只保存在本机忽略的产物目录，不纳入版本控制。
 
 ## 1. 性质计算
@@ -517,8 +517,8 @@ RC迁移后的当前入口见本节。早期 `effective-scope-state.json` 是历
 | Claude Code | Claude | 已验收 | 10 / 10；95.75 | 69,463（10/10） | 0.55（10/10） |
 | Codex | DeepSeek | 未启动 | — | — | — |
 | Codex | Qwen | 未启动 | — | — | — |
-| Codex | GPT | 未启动 | — | — | — |
-| Codex | Claude | 未启动 | — | — | — |
+| Codex | GPT | 进行中 | — | — | — |
+| Codex | Claude | 排队未启动 | — | — | — |
 | Hermes | DeepSeek | 未启动 | — | — | — |
 | Hermes | Qwen | 未启动 | — | — | — |
 | Hermes | GPT | 未启动 | — | — | — |
@@ -538,8 +538,8 @@ RC迁移后的当前入口见本节。早期 `effective-scope-state.json` 是历
 | Claude Code | Claude | 已验收 | 20 / 20；82.97 | 1,889,126（20/20） | 52.51（20/20） |
 | Codex | DeepSeek | 未启动 | — | — | — |
 | Codex | Qwen | 未启动 | — | — | — |
-| Codex | GPT | 未启动 | — | — | — |
-| Codex | Claude | 未启动 | — | — | — |
+| Codex | GPT | 进行中 | — | — | — |
+| Codex | Claude | 排队未启动 | — | — | — |
 | Hermes | DeepSeek | 未启动 | — | — | — |
 | Hermes | Qwen | 未启动 | — | — | — |
 | Hermes | GPT | 未启动 | — | — | — |
@@ -560,6 +560,8 @@ RC迁移后的当前入口见本节。早期 `effective-scope-state.json` 是历
 2026-11-24终态更新：旧状态“Qwen运行中”改为“已结束待验收”。串行队列于上海时间08:15结束，Qwen原始轮30/30计分；RDKit正常完成9项、超时协议零分1项，xTB正常完成2项、超时协议零分18项。19项原生执行错误保留，token及Trial计时覆盖均为30/30。今日重新执行hai summary与hai audit，0个待恢复／待审／批准slot；根结果仍无protocol_round_status=accepted，故已验收计数维持3/16。依据见[终态复核](../audit/2026-11-23-audit-open-generation-execution-behavior.md#2026-11-24-qwen终态复核)及[本次审计](../../run-artifacts/temporary/open-generation-next-batch-20261124/qwen-audit.json)。未重跑、重评或改写原始结果。下一批Codex repeat1的准备范围见[实验方案](formal-experiment-plan.md#2026-11-24下一批准备)。
 
 2026-11-24后续计划修订：优先各harness的DeepSeek → GPT → Claude，Qwen延后；新Qwen原始轮直接使用43200秒上限，并按Agent阶段时长分为≤2h完成、>2h且≤12h完成、达到12h预算未完成三类。上表Claude Code × Qwen repeat1仍为旧2h历史观察，不能改归12h未完成。适用范围与异常单列口径见[协议修订](formal-experiment-plan.md#2026-11-24-qwen直接12h协议)。
+
+2026-11-24 11:40（上海）按用户最新安排启动Codex × GPT → Claude串行批次；DeepSeek明确延期，Qwen不在本批。GPT已进入启动流程、化学预检通过；Claude须等前组30个唯一slot计分完整且audit无待处理项后接续。本记录仅说明启动与排队，不计作完成或验收；实时状态见[本机队列](../../run-artifacts/temporary/open-generation-codex-gpt-claude-20261124/status.json)。
 
 ### 2.3 Repeat 2
 
