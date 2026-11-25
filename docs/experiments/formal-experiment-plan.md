@@ -2,7 +2,7 @@
 **制定日期**：2026-10-14
 **文档类型**：实验方案与协议（持续维护）
 **配置核对日期**：2026-11-12（Asia/Shanghai）
-**状态**：性质计算三轮正式2h矩阵及已批准加时视图已验收；开放生成repeat1已验收7组，Claude Code × Qwen已结束待验收。当前四组队列已在Codex-DeepSeek的xTB 001 HTTP 429未评分后停止；Hermes-Claude原始轮与Codex-DeepSeek恢复合并代表均已验收，Hermes-DeepSeek／GPT尚未启动（2026-11-25）；后续新Qwen原始轮直接12h。成绩、消耗及来源见[结果台账](formal-experiment-results.md)。
+**状态**：性质计算三轮正式2h矩阵及已批准加时视图已验收；开放生成repeat1已验收7组，Claude Code × Qwen已结束待验收。当前按Hermes-DeepSeek → Hermes-GPT → OpenClaw-Claude → OpenClaw-DeepSeek → OpenClaw-GPT串行执行，首组运行、其余排队（2026-11-25）；Trial错误不再中断队列，后续新Qwen原始轮直接12h。成绩、消耗及来源见[结果台账](formal-experiment-results.md)。
 **初稿 Git 基线**：74e2b2e；后续条件变更在对应章节注明，不将初稿基线视为当前部署。
 
 维护规则：参数变化须在原章节记录日期、旧值/新值、证据及适用范围；历史运行仍使用其冻结条件。
@@ -120,11 +120,19 @@ bash scripts/experiments/run_formal_experiments.sh --subset open-generation \
   --repeats 1 --harnesses codex --models deepseek gpt claude --dry-run
 ```
 
-直接执行完整矩阵会遇到已存在的Claude Code目录并停止，不会自动跳过或覆盖；后续执行需显式筛选尚未启动的组合。前一组结束并核对30个slot完整性及错误分类后再进入下一组，异常停止待审。
+直接执行完整矩阵会遇到已存在的Claude Code目录并停止，不会自动跳过或覆盖；后续执行需显式筛选尚未启动的组合。2026-11-25用户修订接续规则：本机授权队列在前组全部预定Trial终态、结果落盘后继续，单个Trial错误、未评分或audit待审不作为中断条件；统一入口仍按原有非零退出规则运行，勿将两者混同。
 
 2026-11-24 11:40（上海）用户指定本批先执行Codex × GPT → Claude，DeepSeek等待后续安排。此为当前批次对上述默认三模型顺序的显式覆盖；串行队列已启动GPT，Claude仅排队，DeepSeek／Qwen不在本批。两组各30题、skills_off、repeat1、Agent 7200秒、Verifier 180秒、并发2。启动化学预检已通过，实际Trial状态见[本机队列](../../run-artifacts/temporary/open-generation-codex-gpt-claude-20261124/status.json)。队列仅在前组正常退出、30个唯一slot均有结果且计分、audit无待处理项后接续；任何异常停止待审。配置哈希与用户授权摘要保存在同目录launch-authorization.json，不自动验收或派发其他组合。
 
 2026-11-24 20:56（上海）用户进一步指定Hermes-Claude → Codex-DeepSeek → Hermes-DeepSeek → Hermes-GPT，此次序覆盖本批默认顺序及此前DeepSeek延期安排。四组串行、各30题、仅skills_off、repeat1，Agent 7200秒、Verifier 180秒、每Job并发2、原固定镜像与模型条件不变。Hermes-Claude已启动两个Trial容器，后三组仅排队；化学预检passed。配置和runtime-lock哈希在接续前重检，前组30个唯一slot计分完整且audit无待处理项后才继续，异常停止待审。授权与实时状态见[本机队列](../../run-artifacts/temporary/open-generation-hermes-codex-four-20261124/status.json)；本次不含Qwen，不自动补跑或验收。
+
+#### 2026-11-25五组接续与Trial错误策略修订
+
+用户明确指定Hermes-DeepSeek → Hermes-GPT → OpenClaw-Claude → OpenClaw-DeepSeek → OpenClaw-GPT；本批接替此前已停止的四组队列，其旧状态及停止证据保留。旧规则要求前组30/30计分、Job成功且audit无待审；新规则只要求30个预定slot均有终态原生Trial且Job结束证据落盘，错误Trial、未评分项、Job因Trial错误而failed／非零退出、audit待审均登记后继续，不自动补跑、改分或验收。审计命令异常也保留日志供复核，不因其建议中断接续。配置／runtime-lock变更、正式目录冲突、启动预检失败或缺少全量终态证据仍停止，避免覆盖或重叠派发。
+
+五组各30题，共150个slot，仅skills_off、repeat1、Agent 7200秒、Verifier 180秒、每Job并发2，组间串行，无Qwen。启动前矩阵配置校验、Hermes／OpenClaw固定镜像及宿主化学预检均passed；无provider调用的模拟中，五组均以exit 1结束、各1项错误、29项计分且audit待审，仍按指定次序全部接续通过。2026-11-25 12:39（上海）Hermes-DeepSeek已创建Job、冻结30个slot并启动两个Trial容器，后四组尚未创建正式目录。
+
+[授权与配置哈希](../../run-artifacts/temporary/open-generation-hermes-openclaw-five-20261125/launch-authorization.json)、[模拟核验](../../run-artifacts/temporary/open-generation-hermes-openclaw-five-20261125/continuation-smoke-check.json)、[实时队列](../../run-artifacts/temporary/open-generation-hermes-openclaw-five-20261125/status.json)。队列状态finished只表示五组均已结束，不表示无错误、已评分完整或已验收；各组review_required及审计清单保留待后续处理。
 
 #### 2026-11-24 Qwen直接12h协议
 
