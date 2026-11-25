@@ -581,6 +581,8 @@ RC迁移后的当前入口见本节。早期 `effective-scope-state.json` 是历
 
 2026-11-25 12:39（上海）按用户新授权启动五组串行队列：Hermes × DeepSeek → Hermes × GPT → OpenClaw × Claude → OpenClaw × DeepSeek → OpenClaw × GPT。首组已冻结30个slot、创建Job并启动两个Trial容器，其余四组排队。本批均skills_off、repeat1、Agent 7200秒、Verifier 180秒、每Job并发2；新规则允许前组错误Trial、未评分及audit待审登记后接续，不自动补跑／改分／验收。只在前组全量Trial终态证据落盘后启动后组；配置／锁变更、目录冲突或启动预检故障仍阻止派发。详见[策略修订](formal-experiment-plan.md#2026-11-25五组接续与trial错误策略修订)与[实时队列](../../run-artifacts/temporary/open-generation-hermes-openclaw-five-20261125/status.json)。此前“后两组尚未启动／旧队列停止”均为历史快照，本批采用独立队列，不改写旧授权和状态。
 
+2026-11-25中断接管：15:37（上海）核对五组队列时，控制器及原hai run宿主进程已退出，旧status.json仍为running；Hermes × DeepSeek已终态23/30（RDKit 10、xTB 13），xTB 014／015容器内Agent仍活跃、016–020未派发，后四组未启动。用户授权等待两容器内Agent退出，恢复其原生会话后先调用官方VGB评分，再hai resume原目录续跑。已启动独立监测进程，原Trial UUID、checkpoint备份及23份终态原生结果哈希已保全；每20秒检查进程，仅在Agent退出且原生session ended_at存在后采集。正式评分、resume及后续接续尚待实际完成，不预记为成功；旧队列状态保留。接管证据与实时阶段见[监测状态](../../run-artifacts/audit/hermes-deepseek-orphan-resume-20261125/monitor-state.json)、[授权与身份](../../run-artifacts/audit/hermes-deepseek-orphan-resume-20261125/authorization.json)。采集与评分后停止已退出Agent的容器，hai resume沿原冻结Job仅处理未完成任务；后续四组仍按既有授权次序接续，Trial错误不构成停止理由。
+
 ### 2.3 Repeat 2
 
 #### 2.3.1 RDKit（10题）
