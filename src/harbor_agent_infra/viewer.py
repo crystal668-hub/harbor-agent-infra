@@ -53,6 +53,137 @@ class ArtifactRun:
     category: str | None  # formal, timeout-rerun, or None for legacy
 
 
+def _score_repair_domain(run: ArtifactRun, job_name: str, trial_name: str) -> dict | None:
+    """Return a ledger-validated score-only repair for one native Trial."""
+    if not job_name or Path(job_name).name != job_name:
+        return None
+    if not trial_name or Path(trial_name).name != trial_name:
+        return None
+    job_dir = run.jobs_dir / job_name
+    trial_dir = job_dir / trial_name
+    if job_dir.is_symlink() or trial_dir.is_symlink() or not trial_dir.is_dir():
+        return None
+    try:
+        trial_dir.resolve().relative_to(run.jobs_dir.resolve())
+        from harbor_agent_infra.recovery.ledger import repaired_domain
+
+        domain = repaired_domain(trial_dir)
+    except (OSError, ValueError, TypeError, KeyError):
+        return None
+    if not domain or domain.get("scoring_source") != "score_repair":
+        return None
+    return domain
+
+
+def _apply_score_repair(payload: dict, domain: dict, *, detail: bool) -> bool:
+    score = (domain.get("scores") or {}).get("score")
+    if not isinstance(score, (int, float)) or isinstance(score, bool):
+        return False
+    if detail:
+        verifier = payload.get("verifier_result") or {}
+        rewards = verifier.get("rewards") or {}
+        payload["verifier_result"] = {
+            **verifier,
+            "rewards": {**rewards, "reward": score, "vgb_score": score},
+        }
+        payload["score_source"] = "score_repair"
+    else:
+        payload["reward"] = score
+        payload["score_source"] = "score_repair"
+    return True
+
+
+def _overlay_api_path(path: str) -> tuple[str, str, str] | None:
+    """Identify Harbor Viewer Trial list, detail, and verifier-output endpoints."""
+    parts = path.strip("/").split("/")
+    if len(parts) == 4 and parts[:2] == ["api", "jobs"] and parts[3] == "trials":
+        return "list", parts[2], ""
+    if len(parts) == 5 and parts[:2] == ["api", "jobs"] and parts[3] == "trials":
+        return "detail", parts[2], parts[4]
+    if (
+        len(parts) == 6
+        and parts[:2] == ["api", "jobs"]
+        and parts[3] == "trials"
+        and parts[5] == "verifier-output"
+    ):
+        return "verifier-output", parts[2], parts[4]
+    return None
+
+
+async def _send_with_score_repairs(
+    app, scope: Scope, receive: Receive, send: Send, run: ArtifactRun
+) -> None:
+    """Overlay validated repaired rewards on Harbor Viewer API responses only."""
+    endpoint = _overlay_api_path(scope.get("path", ""))
+    if scope.get("method") != "GET" or endpoint is None:
+        await app(scope, receive, send)
+        return
+
+    messages = []
+
+    async def collect(message):
+        messages.append(message)
+
+    await app(scope, receive, collect)
+    start = next(
+        (message for message in messages if message["type"] == "http.response.start"), None
+    )
+    if start is None or start.get("status") != 200:
+        for message in messages:
+            await send(message)
+        return
+    body = b"".join(
+        message.get("body", b"") for message in messages if message["type"] == "http.response.body"
+    )
+    try:
+        payload = json.loads(body)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        for message in messages:
+            await send(message)
+        return
+
+    kind, job_name, trial_name = endpoint
+    changed = False
+    if kind == "list" and isinstance(payload, dict):
+        for item in payload.get("items", []):
+            if not isinstance(item, dict) or not isinstance(item.get("name"), str):
+                continue
+            domain = _score_repair_domain(run, job_name, item["name"])
+            if domain:
+                changed = _apply_score_repair(item, domain, detail=False) or changed
+    elif kind in {"detail", "verifier-output"} and isinstance(payload, dict):
+        domain = _score_repair_domain(run, job_name, trial_name)
+        if domain:
+            score = (domain.get("scores") or {}).get("score")
+            if kind == "detail":
+                changed = _apply_score_repair(payload, domain, detail=True)
+            elif isinstance(score, (int, float)) and not isinstance(score, bool):
+                payload["reward"] = {"reward": score, "vgb_score": score}
+                payload["reward_details"] = domain
+                payload["stdout"] = json.dumps(domain, ensure_ascii=False, indent=2)
+                changed = True
+    if not changed:
+        for message in messages:
+            await send(message)
+        return
+
+    encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    start["headers"] = [
+        (key, value) for key, value in start.get("headers", []) if key.lower() != b"content-length"
+    ] + [(b"content-length", str(len(encoded)).encode("ascii"))]
+    body_sent = False
+    for message in messages:
+        if message["type"] == "http.response.start":
+            await send(start)
+        elif message["type"] == "http.response.body":
+            if body_sent:
+                continue
+            await send({**message, "body": encoded, "more_body": False})
+            body_sent = True
+        else:
+            await send(message)
+
+
 def discover_artifact_runs(artifacts_dir: Path) -> tuple[ArtifactRun, ...]:
     """Discover formal, timeout-rerun, and legacy runs, excluding temporary."""
     runs: list[ArtifactRun] = []
@@ -146,9 +277,7 @@ class _RunDispatcher:
 
     def find_run(self, name: str) -> ArtifactRun | None:
         """Find run by name. Prefers categorized runs over legacy top-level."""
-        candidates = [
-            run for run in discover_artifact_runs(self.artifacts_dir) if run.name == name
-        ]
+        candidates = [run for run in discover_artifact_runs(self.artifacts_dir) if run.name == name]
         if not candidates:
             return None
         # Prefer categorized runs over legacy None
@@ -185,12 +314,10 @@ class _RunDispatcher:
             response.delete_cookie(_RUN_COOKIE, path="/")
             await response(scope, receive, send)
             return
-        await self.app_for(run)(scope, receive, send)
+        await _send_with_score_repairs(self.app_for(run), scope, receive, send, run)
 
 
-def create_multi_run_viewer(
-    artifacts_dir: Path, *, static_dir: Path | None = None
-) -> Starlette:
+def create_multi_run_viewer(artifacts_dir: Path, *, static_dir: Path | None = None) -> Starlette:
     artifacts_dir = artifacts_dir.expanduser().resolve()
     dispatcher = _RunDispatcher(artifacts_dir, static_dir)
 
