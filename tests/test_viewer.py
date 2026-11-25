@@ -197,3 +197,50 @@ def test_score_repair_is_visible_in_trial_list_detail_and_verifier_output(
     ).json()
     assert verifier["reward"] == {"reward": 0.6875, "vgb_score": 0.6875}
     assert verifier["reward_details"] == domain
+
+
+def test_score_repair_updates_task_average_reward(tmp_path, monkeypatch) -> None:
+    jobs_dir = _make_run(tmp_path, "alpha", ("job",))
+    trial_dir = jobs_dir / "job" / "trial-repaired"
+    trial_dir.mkdir()
+    (trial_dir / "result.json").write_text(
+        '{"task_name":"rdkit_010","finished_at":"2026-01-01T00:00:00Z","verifier_result":null}',
+        encoding="utf-8",
+    )
+    official = FastAPI()
+
+    @official.get("/api/jobs/{job_name}/tasks")
+    def tasks(job_name: str):
+        return {
+            "items": [
+                {
+                    "task_name": "rdkit_010",
+                    "n_trials": 1,
+                    "n_completed": 1,
+                    "n_errors": 1,
+                    "avg_reward": None,
+                }
+            ],
+            "total": 1,
+            "page": 1,
+            "page_size": 100,
+            "total_pages": 1,
+        }
+
+    domain = {
+        "status": "scored",
+        "scoring_source": "score_repair",
+        "scores": {"score": 0.6875},
+    }
+    monkeypatch.setattr(viewer_module._RunDispatcher, "app_for", lambda _self, _run: official)
+    monkeypatch.setattr(
+        viewer_module,
+        "_score_repair_domain",
+        lambda _run, _job, trial_name: domain if trial_name == "trial-repaired" else None,
+    )
+    client = TestClient(create_multi_run_viewer(tmp_path))
+
+    response = client.get("/api/jobs/job/tasks?hai_run=alpha")
+
+    assert response.json()["items"][0]["avg_reward"] == 0.6875
+    assert response.json()["items"][0]["n_errors"] == 0

@@ -94,8 +94,10 @@ def _apply_score_repair(payload: dict, domain: dict, *, detail: bool) -> bool:
 
 
 def _overlay_api_path(path: str) -> tuple[str, str, str] | None:
-    """Identify Harbor Viewer Trial list, detail, and verifier-output endpoints."""
+    """Identify Harbor Viewer endpoints whose score fields need overlays."""
     parts = path.strip("/").split("/")
+    if len(parts) == 4 and parts[:2] == ["api", "jobs"] and parts[3] == "tasks":
+        return "tasks", parts[2], ""
     if len(parts) == 4 and parts[:2] == ["api", "jobs"] and parts[3] == "trials":
         return "list", parts[2], ""
     if len(parts) == 5 and parts[:2] == ["api", "jobs"] and parts[3] == "trials":
@@ -144,7 +146,53 @@ async def _send_with_score_repairs(
 
     kind, job_name, trial_name = endpoint
     changed = False
-    if kind == "list" and isinstance(payload, dict):
+    if kind == "tasks" and isinstance(payload, dict):
+        # Harbor hides avg_reward when any trial in a task group errored. A
+        # ledger-verified score repair makes that trial scoreable, so update
+        # the corresponding task aggregate in the same response.
+        scores_by_task: dict[str, list[float]] = {}
+        repairs_by_task: dict[str, int] = {}
+        job_dir = run.jobs_dir / job_name
+        if job_dir.is_dir() and not job_dir.is_symlink():
+            for trial_dir in job_dir.iterdir():
+                if not trial_dir.is_dir() or trial_dir.is_symlink():
+                    continue
+                try:
+                    result = json.loads((trial_dir / "result.json").read_text(encoding="utf-8"))
+                except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+                    continue
+                task_name = result.get("task_name")
+                if not isinstance(task_name, str) or not result.get("finished_at"):
+                    continue
+                domain = _score_repair_domain(run, job_name, trial_dir.name)
+                score = (domain.get("scores") or {}).get("score") if domain else None
+                if isinstance(score, (int, float)) and not isinstance(score, bool):
+                    repairs_by_task[task_name] = repairs_by_task.get(task_name, 0) + 1
+                else:
+                    rewards = (result.get("verifier_result") or {}).get("rewards") or {}
+                    score = rewards.get("reward", 0.0)
+                if isinstance(score, (int, float)) and not isinstance(score, bool):
+                    scores_by_task.setdefault(task_name, []).append(float(score))
+        for item in payload.get("items", []):
+            if not isinstance(item, dict):
+                continue
+            task_name = item.get("task_name")
+            scores = scores_by_task.get(task_name)
+            repaired_count = repairs_by_task.get(task_name, 0)
+            if not scores or not repaired_count:
+                continue
+            n_trials = item.get("n_trials", 0)
+            n_completed = item.get("n_completed", 0)
+            if not isinstance(n_completed, int) or not isinstance(n_trials, int):
+                continue
+            if n_completed < n_trials:
+                # The native endpoint withholds partial means. Keep that
+                # behavior until every trial in the task group is scoreable.
+                continue
+            item["avg_reward"] = sum(scores) / len(scores)
+            item["n_errors"] = max(0, item.get("n_errors", 0) - repaired_count)
+            changed = True
+    elif kind == "list" and isinstance(payload, dict):
         for item in payload.get("items", []):
             if not isinstance(item, dict) or not isinstance(item.get("name"), str):
                 continue
