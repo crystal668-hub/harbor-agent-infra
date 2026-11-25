@@ -81,6 +81,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run.add_argument("--formal-repeat", type=int, help="formal repeat number, starting at 1")
     run.add_argument("--formal-provider", choices=("openai", "anthropic", "qwen", "deepseek"))
+    run.add_argument(
+        "--formal-protocol", choices=("native", "open-generation-direct12h"),
+        default="native", help="protocol namespace for a distinct formal observation",
+    )
     run.add_argument("--formal-root", type=Path, default=Path("run-artifacts/formal"))
     resume = subparsers.add_parser("resume", help="continue an interrupted hai run in place")
     resume.add_argument("run", help="original run name, run directory, or Job directory")
@@ -398,6 +402,13 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError(
                     "Formal repeat requires skills_off, one attempt, no retries and concurrency 2"
                 )
+            if args.formal_protocol == "open-generation-direct12h":
+                if (args.formal_provider != "qwen" or spec.task.agent_timeout_sec != 43200
+                        or spec.task.verifier_timeout_sec != 180):
+                    raise ValueError(
+                        "open-generation-direct12h requires Qwen, a 43200-second Agent limit "
+                        "and a 180-second Verifier limit"
+                    )
             validate_formal_preinstalled_experiment(
                 spec.model_dump(mode="json"), Path(__file__).resolve().parents[2]
             )
@@ -421,6 +432,10 @@ def main(argv: list[str] | None = None) -> int:
                     raise ValueError("Formal task inventory differs from locked VGB subset")
                 benchmark_identity = {"version": locked_version, "subset": subset, "view": "native"}
             namespace = subset if subset == "open-generation" else ""
+            if args.formal_protocol == "open-generation-direct12h":
+                if subset != "open-generation":
+                    raise ValueError("open-generation-direct12h requires the open-generation subset")
+                namespace = "open-generation-direct12h"
             name = formal_run_name(
                 spec.agent.adapter, args.formal_provider, args.formal_repeat,
                 namespace=namespace,
@@ -433,7 +448,8 @@ def main(argv: list[str] | None = None) -> int:
                 raise FileExistsError(f"Formal run already exists: {expected_output}")
             output_dir = expected_output
             formal_context = {"run_id": name, "harness": spec.agent.adapter,
-                              "provider": args.formal_provider, "repeat": args.formal_repeat}
+                              "provider": args.formal_provider, "repeat": args.formal_repeat,
+                              "protocol": args.formal_protocol}
             if benchmark_identity is not None:
                 formal_context["benchmark_identity"] = benchmark_identity
         print("Computing experiment SHA256...", flush=True)

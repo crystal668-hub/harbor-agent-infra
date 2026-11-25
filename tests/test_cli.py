@@ -44,7 +44,7 @@ def test_run_options_are_limited_to_standard_experiment_inputs():
     assert options == {
         "-h", "--help", "--config", "--experiment", "--resource-config",
         "--output-dir", "--skills-root", "--group", "--formal-repeat",
-        "--formal-provider", "--formal-root",
+        "--formal-provider", "--formal-protocol", "--formal-root",
     }
 
 

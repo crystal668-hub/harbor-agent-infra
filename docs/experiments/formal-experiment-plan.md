@@ -152,6 +152,8 @@ Claude Code × Qwen repeat1已经在旧7200秒协议下结束，继续作为2h�
 
 修订前的[本机准备产物](../../run-artifacts/temporary/open-generation-next-batch-20261124/)保留为历史预检证据，其四组commands.txt顺序及Qwen 2h物化结果已过时，不可直接用于新批次。修订后四组共120份物化任务已逐一核对Agent 43200秒、Verifier 180秒，全部通过；32份本机配置核对确认仅开放生成四份Qwen预算变动。预览和核验证据见[本次准备产物](../../run-artifacts/temporary/open-generation-direct12h-20261124/)；未启动正式实验或执行新评分。
 
+2026-11-26按用户指示，四组Qwen直接12h原始轮顺序固定为Claude Code → Codex → Hermes → OpenClaw，均为开放生成repeat1、skills_off、Agent 43200秒、Verifier 180秒、并发2。Claude Code × Qwen旧7200秒run保留为历史观察；新轮使用`open-generation-direct12h`独立协议命名空间，不覆盖原run，也不并入2h基线。等当前OpenClaw × DeepSeek获批工程恢复批次结束后才派发；之后组间串行，完整运行记录见本机[授权与队列](../../run-artifacts/temporary/open-generation-qwen-direct12h-repeat1-20261126/status.json)。本队列仅因配置漂移、目录冲突或缺少前组30项终态原生证据停止；Trial错误和非零退出登记后仍继续下一组，不自动恢复、合并或验收。
+
 ---
 
 ## 4. 重复次数与样本规模

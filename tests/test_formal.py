@@ -357,10 +357,19 @@ def test_formal_cli_dispatches_canonical_run_and_refuses_overwrite(
     assert kwargs["output_root"] == formal_root / expected_name
     assert kwargs["group_id"] == "skills_off"
     assert kwargs["formal_context"]["repeat"] == 2
+    assert kwargs["formal_context"]["protocol"] == "native"
     kwargs["output_root"].mkdir(parents=True)
     with pytest.raises(FileExistsError):
         main(args)
     assert run.await_count == 1
+
+
+def test_formal_protocol_has_distinct_namespace():
+    from harbor_agent_infra.formal import formal_run_name
+
+    assert formal_run_name(
+        "claude-code", "qwen", 1, namespace="open-generation-direct12h"
+    ) == "claude-code-qwen-open-generation-direct12h-repeat1"
 
 
 def test_rc_matrix_isolated_by_subset_and_repeat():
