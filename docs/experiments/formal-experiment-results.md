@@ -1,8 +1,8 @@
 # 正式实验结果与分 track 台账
 
 **文档类型**：实验结果记录（持续维护）
-**最后核对日期**：2026-11-25（Asia/Shanghai）
-**状态**：性质计算三轮正式2h矩阵已验收48/48组；开放生成repeat1原始轮已结束8/16、已验收7/16（Claude Code × DeepSeek／Claude／GPT，Codex × GPT／Claude／DeepSeek，Hermes × Claude）；Claude Code × Qwen已结束待验收；Hermes × DeepSeek运行中，Hermes × GPT及OpenClaw × Claude／DeepSeek／GPT按序排队；其余3组合及repeat2/3未启动（2026-11-25核对）。
+**最后核对日期**：2026-11-26（Asia/Shanghai）
+**状态**：性质计算三轮正式2h矩阵已验收48/48组；开放生成repeat1已验收9/16组，Claude Code × Qwen旧2h轮已结束待验收。Claude Code × Qwen直接12h轮已启动但控制器中断，运行状态待核实；其他Qwen组合未派发。其他组合以本台账各段记录为准（2026-11-26局部核对）。
 **协议**：[正式实验方案](formal-experiment-plan.md)。本文件记录统计视图和来源；原始Trial、评分细节与私有答案只保存在本机忽略的产物目录，不纳入版本控制。
 
 ## 1. 性质计算
@@ -507,11 +507,11 @@ RC迁移后的当前入口见本节。早期 `effective-scope-state.json` 是历
 
 ### 2.2 Repeat 1
 
-2026-11-26局部更新：OpenClaw × DeepSeek由“排队未启动”更新为“已合并待验收”，
+2026-11-26局部更新：OpenClaw × DeepSeek由“已合并待验收”更新为“已验收”，
 以30/30计分的最终合并代表为依据，整体49.37分，入选代表无执行错误、audit无待审。
 017／018／020选入获批第二次成功Trial；首次中断／失败证据及两次恢复额度保留，
 不按分数择优。本次仅更新该组合，其余组合状态仍为各自注明日期的历史核对。
-证据与边界见[合并修复核验](../audit/2026-11-26-audit-open-generation-openclaw-deepseek-merge.md)。
+证据与边界见[验收记录](../acceptance/2026-11-26-acceptance-open-generation-repeat1-openclaw-deepseek.md)及[合并修复核验](../audit/2026-11-26-audit-open-generation-openclaw-deepseek-merge.md)。
 
 #### 2.2.1 RDKit（10题）
 
@@ -529,7 +529,7 @@ RC迁移后的当前入口见本节。早期 `effective-scope-state.json` 是历
 | Hermes | Qwen | 未启动 | — | — | — |
 | Hermes | GPT | 排队未启动 | — | — | — |
 | Hermes | Claude | 已验收 | 10 / 10；95.80 | 53,822（10/10） | 1.47（10/10） |
-| OpenClaw | DeepSeek | 已合并待验收 | 10 / 10；84.44 | 172,115（10/10） | 3.32（10/10） |
+| OpenClaw | DeepSeek | 已验收（合并代表） | 10 / 10；84.44 | 172,115（10/10） | 3.32（10/10） |
 | OpenClaw | Qwen | 未启动 | — | — | — |
 | OpenClaw | GPT | 排队未启动 | — | — | — |
 | OpenClaw | Claude | 排队未启动 | — | — | — |
@@ -550,7 +550,7 @@ RC迁移后的当前入口见本节。早期 `effective-scope-state.json` 是历
 | Hermes | Qwen | 未启动 | — | — | — |
 | Hermes | GPT | 排队未启动 | — | — | — |
 | Hermes | Claude | 已验收 | 20 / 20；82.97 | 1,418,757（20/20） | 42.98（20/20） |
-| OpenClaw | DeepSeek | 已合并待验收 | 20 / 20；31.84 | 937,778（20/20） | 12.55（20/20） |
+| OpenClaw | DeepSeek | 已验收（合并代表） | 20 / 20；31.84 | 937,778（20/20） | 12.55（20/20） |
 | OpenClaw | Qwen | 未启动 | — | — | — |
 | OpenClaw | GPT | 排队未启动 | — | — | — |
 | OpenClaw | Claude | 排队未启动 | — | — | — |
