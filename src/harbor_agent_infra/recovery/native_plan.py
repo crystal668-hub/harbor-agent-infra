@@ -279,6 +279,7 @@ class SlotPlan:
     substitution_count: int = 0
     replacement_adjudications: list[dict] = field(default_factory=list)
     attempt_adjudications: dict[str, dict] = field(default_factory=dict)
+    interrupted_attempts: list[dict] = field(default_factory=list)
 
 
 @dataclass
@@ -318,6 +319,7 @@ class NativeMergePlan:
                     "substitution_count": slot.substitution_count,
                     "replacement_adjudications": slot.replacement_adjudications,
                     "attempt_adjudications": slot.attempt_adjudications,
+                    "interrupted_attempts": slot.interrupted_attempts,
                     "attempts": [
                         {
                             "trial_id": c.trial["id"],
@@ -506,6 +508,9 @@ def _add_recovery(
         raise ValueError("Recovery batch has no final result; active or incomplete batch")
     summary = read_json(summary_path)
     approved = manifest.get_approved_slots()
+    receipts = manifest.metadata.get("interrupted_attempts", [])
+    if any(r.get("task_name") not in {s.task_id for s in approved} for r in receipts):
+        raise ValueError("Unapproved interrupted attempt")
     outcomes = {r["slot_id"]: r for r in summary.get("slot_results", [])}
     if (
         len(outcomes) != len(summary.get("slot_results", []))
@@ -608,6 +613,16 @@ def _add_recovery(
             raise ValueError(
                 f"Expected one completed trial for approved slot; found {len(matches)}"
             )
+        receipts = [r for r in manifest.metadata.get("interrupted_attempts", [])
+                    if r.get("task_name") == approved_slot.task_id]
+        if receipts:
+            from harbor_agent_infra.recovery.interrupted import validate_interrupted
+
+            if len(receipts) != 1 or slot.interrupted_attempts:
+                raise ValueError("Duplicate interrupted attempt")
+            slot.interrupted_attempts.append(
+                validate_interrupted(root, receipts[0], slot, matches[0])
+            )
         slot.candidates.extend(matches)
         matched.update(c.trial["id"] for c in matches)
     if set(indexed) != matched:
@@ -648,7 +663,7 @@ def _select(slot: SlotPlan, plan: NativeMergePlan) -> None:
     previous = slot.record.get("attempts") or []
     previous_ids = {a.get("trial_id") for a in previous}
     seen_ids = set()
-    ordinals = set()
+    ordinals = {r["ordinal"] for r in slot.interrupted_attempts}
     for candidate in sorted(slot.candidates, key=lambda c: c.ordinal):
         if candidate.trial["id"] in seen_ids or candidate.ordinal in ordinals:
             plan.conflicts.append(
@@ -658,13 +673,15 @@ def _select(slot: SlotPlan, plan: NativeMergePlan) -> None:
         seen_ids.add(candidate.trial["id"])
         ordinals.add(candidate.ordinal)
     fresh = [c for c in slot.candidates if c.trial["id"] not in previous_ids]
-    expected = set(range(slot.substitution_count + 1, slot.substitution_count + len(fresh) + 1))
-    if {c.ordinal for c in fresh} != expected or slot.substitution_count + len(fresh) > 2:
+    consumed = len(fresh) + len(slot.interrupted_attempts)
+    expected = set(range(slot.substitution_count + 1, slot.substitution_count + consumed + 1))
+    actual = {c.ordinal for c in fresh} | {r["ordinal"] for r in slot.interrupted_attempts}
+    if actual != expected or slot.substitution_count + consumed > 2:
         plan.conflicts.append(
             f"Non-contiguous/exhausted recovery budget: {slot.record['task_name']}"
         )
         return
-    slot.substitution_count += len(fresh)
+    slot.substitution_count += consumed
     validity, _ = assessment(slot.original_path, slot.original_trial)
     if str(slot.original_trial["id"]) in slot.attempt_adjudications:
         validity = "engineering"

@@ -86,6 +86,22 @@ Trial、task checksum、答案/评分条件哈希、每条 repair 的 Trial/ordi
 slot 级单个裁定字段。每项包含原自动分类、人工裁定、证据 SHA 和批准信息；裁定只作用于绑定的
 原始尝试或候选，不允许跳过未经裁定的较早待审候选。历史原件不回写。
 
+### 中断尝试身份缺失的合并对账（2026-11-26）
+
+首次工程恢复已经执行但未持久化 Trial UUID 时，不制造 UUID，不把第二次改称第一次。
+合并输入可在 `metadata.interrupted_attempts` 登记 `interrupted-recovery.v1` 收据，绑定原槽位、
+第二次 Trial UUID／结果 SHA-256、首次证据目录及其完整文件哈希。证据必须位于输入的
+`interrupted-evidence/`，包含旧 Trial 配置、人工重派授权及两次工程额度账本；账本须为
+第一次 interrupted、第二次 completed，且第二次结果哈希一致。配置只允许 Trial 名称／目录不同。
+已有原生 result 或 checkpoint 的尝试必须走正常合并，不能借此略过有效结果或待审失败。
+
+此入口只支持合并对账，不授权派发或刷新额度。合并代表仍为第二次原生 Trial，
+`substitution_count=2`；首次无 UUID 的记录单列为 `interrupted_attempts`，会话、既有评分和
+授权随快照归档。有效原始结果不得任意替换、连续额度及最多两次恢复的规则继续生效。
+多批次归集须以互不重复的 Trial 来源构造合并输入；viewer 中的复制结果不作为额外尝试。
+第二次工程授权的 `trial_id/result_path/result_sha256` 应绑定第一次失败的恢复 Trial，
+`original_trial_id` 仍指向原始槽位锚点；更正需保留旧授权与修正收据。
+
 ### 审批和迁移接口（2026-11-16）
 
 `metadata.approvals` 是逐 slot 的批准数组。每条使用以下字段：

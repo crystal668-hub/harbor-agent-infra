@@ -183,7 +183,14 @@ def publish_native_snapshot(plan: NativeMergePlan, output: Path) -> dict:
             for name in ("recovery-manifest.json", "recovery-result.json", "recovery-state.json"):
                 if (recovery / name).is_file():
                     shutil.copy2(recovery / name, evidence_dir / name)
+            if (recovery / "interrupted-evidence").is_dir():
+                shutil.copytree(
+                    recovery / "interrupted-evidence", evidence_dir / "interrupted-evidence"
+                )
         mappings = [(str(root), str(output)) for root in roots]
+        mappings.extend((str(r / "interrupted-evidence"),
+                         str(output / "evidence" / r.name / "interrupted-evidence"))
+                        for r in plan.recoveries)
         mappings.append((str(stage), str(output)))
         for (recovery, source_name), target in recovery_job_targets.items():
             mappings.append(
@@ -251,6 +258,10 @@ def publish_native_snapshot(plan: NativeMergePlan, output: Path) -> dict:
                 if domain:
                     base.update(scored=True, evaluable=True, vgb_domain_result=domain)
                 base["execution_validity"] = validity
+            base["interrupted_attempts"] = [
+                *base.get("interrupted_attempts", []),
+                *rebase(slot.interrupted_attempts, mappings),
+            ]
             base["attempts"] = attempts
             base["substitution_count"] = slot.substitution_count
             base["recovery_resolved"] = bool(slot.selected) or bool(base.get("recovery_resolved"))

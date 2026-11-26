@@ -1321,3 +1321,160 @@ def test_source_protocol_zero_is_materialized_once_on_merge(native_runs, tmp_pat
     evidence.write_text("changed authorization")
     with pytest.raises(ValueError, match="authorization evidence changed"):
         plan_native_merge(original, [recovery])
+
+
+def interrupted_fixture(original, recovery):
+    import hashlib
+
+    from harbor.models.trial.config import TrialConfig
+
+    trial_path = next(recovery.glob("jobs/*/*/result.json"))
+    trial = json.loads(trial_path.read_text())
+    config = TrialConfig.model_validate(trial["config"]).model_dump(mode="json")
+    meta_path = trial_path.parent.parent / "recovery-metadata.json"
+    meta = json.loads(meta_path.read_text())
+    meta["substitution_attempt"] = 2
+    write(meta_path, meta)
+    manifest_path = recovery / "recovery-manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["slots"][0]["substitution_count"] = 1
+    slot = manifest["slots"][0]
+    directory = recovery / "interrupted-evidence" / "first"
+    write(directory / "config.json", config)
+    write(
+        directory / "authorization.json",
+        {
+            "approval_source": "human",
+            "action": "replace_unpersisted_trial",
+            "original_trial_id": slot["original_trial_id"],
+            "task_name": slot["task_id"],
+            "run_id": manifest["run_name"],
+            "authorization": "Replace missing identity after review",
+        },
+    )
+    checksum = hashlib.sha256(trial_path.read_bytes()).hexdigest()
+    write(
+        directory / "ledger.json",
+        {
+            "identity": {
+                "original_trial_id": slot["original_trial_id"],
+                "slot_id": slot["job_name"] + "::" + slot["task_id"],
+                "run_id": manifest["run_name"],
+            },
+            "engineering": [
+                {"ordinal": 1, "status": "interrupted"},
+                {"ordinal": 2, "status": "completed", "result_sha256": checksum},
+            ],
+        },
+    )
+    receipt = {
+        "schema_version": "interrupted-recovery.v1",
+        "ordinal": 1,
+        "native_trial_id": None,
+        "original_trial_id": slot["original_trial_id"],
+        "task_name": slot["task_id"],
+        "successor_trial_id": trial["id"],
+        "successor_sha256": checksum,
+        "reason": "Host interruption lost native UUID",
+        "evidence_directory": "interrupted-evidence/first",
+        "files": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in directory.iterdir()},
+    }
+    manifest["metadata"] = {"interrupted_attempts": [receipt]}
+    write(manifest_path, manifest)
+    return manifest_path, directory
+
+
+def test_interrupted_attempt_is_counted_and_preserved(native_runs, tmp_path):
+    from harbor_agent_infra.recovery.merger import ResultMerger
+
+    original, recovery = native_runs
+    interrupted_fixture(original, recovery)
+    plan = plan_native_merge(original, [recovery])
+    assert not plan.conflicts
+    assert plan.slots[0].selected.ordinal == 2
+    assert plan.slots[0].substitution_count == 2
+    output = tmp_path / "merged-interrupted"
+    ResultMerger(original, [recovery], output).merge()
+    rows = json.loads((output / "results.json").read_text())["results"]
+    row = next(r for r in rows if r["task_name"] == "track__task-0")
+    assert row["substitution_count"] == 2
+    assert row["final_attempt"]["ordinal"] == 2
+    evidence = row["interrupted_attempts"][0]
+    assert evidence["trial_id"] is None
+    assert Path(evidence["evidence_directory"]).is_relative_to(output)
+    assert (Path(evidence["evidence_directory"]) / "ledger.json").is_file()
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "hash",
+        "authorization",
+        "ledger",
+        "config",
+        "native",
+        "successor",
+        "escape",
+        "duplicate",
+        "budget",
+    ],
+)
+def test_interrupted_attempt_rejects_invalid_evidence(native_runs, fault):
+    import hashlib
+
+    original, recovery = native_runs
+    path, directory = interrupted_fixture(original, recovery)
+    manifest = json.loads(path.read_text())
+    receipt = manifest["metadata"]["interrupted_attempts"][0]
+    if fault == "hash":
+        (directory / "config.json").write_text("{}")
+    elif fault == "successor":
+        receipt["successor_trial_id"] = "wrong"
+    elif fault == "escape":
+        receipt["evidence_directory"] = "../outside"
+    elif fault == "duplicate":
+        manifest["metadata"]["interrupted_attempts"].append(dict(receipt))
+    else:
+        if fault == "authorization":
+            p = directory / "authorization.json"
+            d = json.loads(p.read_text())
+            d["approval_source"] = "automatic"
+        elif fault in ("ledger", "budget"):
+            p = directory / "ledger.json"
+            d = json.loads(p.read_text())
+            if fault == "ledger":
+                d["engineering"][1]["result_sha256"] = "wrong"
+            else:
+                d["engineering"].append({"ordinal": 3, "status": "completed"})
+        elif fault == "config":
+            p = directory / "config.json"
+            d = json.loads(p.read_text())
+            d["agent"]["model_name"] = "other"
+        else:
+            p = directory / "result.json"
+            d = {"id": "native-exists"}
+        write(p, d)
+        receipt["files"][p.name] = hashlib.sha256(p.read_bytes()).hexdigest()
+    write(path, manifest)
+    assert plan_native_merge(original, [recovery]).conflicts
+
+
+def test_interrupted_receipt_does_not_replace_valid_original(native_runs):
+    original, recovery = native_runs
+    make_scored_original(original, recovery)
+    interrupted_fixture(original, recovery)
+    assert any(
+        "cannot replace valid original" in c
+        for c in plan_native_merge(original, [recovery]).conflicts
+    )
+
+
+def test_interrupted_receipt_does_not_hide_first_native_attempt(native_runs):
+    import shutil
+
+    original, recovery = native_runs
+    first = recovery.with_name("first-native")
+    shutil.copytree(recovery, first)
+    interrupted_fixture(original, recovery)
+    # Native ordinal 1 plus an interrupted ordinal 1 must never count as a valid chain.
+    assert plan_native_merge(original, [first, recovery]).conflicts
