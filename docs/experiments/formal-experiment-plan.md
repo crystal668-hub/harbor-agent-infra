@@ -2,7 +2,7 @@
 **制定日期**：2026-10-14
 **文档类型**：实验方案与协议（持续维护）
 **配置核对日期**：2026-11-12（Asia/Shanghai）
-**状态**：性质计算三轮正式2h矩阵及已批准加时视图已验收；开放生成repeat1已验收9组，Claude Code × Qwen旧2h轮已结束待验收。Claude Code × Qwen直接12h中断运行已按用户授权删除；其他状态及成绩见[结果台账](formal-experiment-results.md)（2026-11-26局部核对）。
+**状态**：性质计算三轮正式2h矩阵及已批准加时视图已验收；开放生成repeat1已验收9组，Claude Code × Qwen旧2h轮已结束待验收。Claude Code × Qwen直接12h中断运行已按用户授权删除；Codex × Qwen直接12h已启动，Hermes与OpenClaw按序等待；其他状态及成绩见[结果台账](formal-experiment-results.md)（2026-11-26局部核对）。
 **初稿 Git 基线**：74e2b2e；后续条件变更在对应章节注明，不将初稿基线视为当前部署。
 
 维护规则：参数变化须在原章节记录日期、旧值/新值、证据及适用范围；历史运行仍使用其冻结条件。
@@ -153,6 +153,8 @@ Claude Code × Qwen repeat1已经在旧7200秒协议下结束，继续作为2h�
 修订前的[本机准备产物](../../run-artifacts/temporary/open-generation-next-batch-20261124/)保留为历史预检证据，其四组commands.txt顺序及Qwen 2h物化结果已过时，不可直接用于新批次。修订后四组共120份物化任务已逐一核对Agent 43200秒、Verifier 180秒，全部通过；32份本机配置核对确认仅开放生成四份Qwen预算变动。预览和核验证据见[本次准备产物](../../run-artifacts/temporary/open-generation-direct12h-20261124/)；未启动正式实验或执行新评分。
 
 2026-11-26按用户指示，四组Qwen直接12h原始轮顺序固定为Claude Code → Codex → Hermes → OpenClaw，均为开放生成repeat1、skills_off、Agent 43200秒、Verifier 180秒、并发2。Claude Code × Qwen旧7200秒run保留为历史观察；新轮使用`open-generation-direct12h`独立协议命名空间，不覆盖原run，也不并入2h基线。等当前OpenClaw × DeepSeek获批工程恢复批次结束后才派发；之后组间串行，完整运行记录见本机[授权与队列](../../run-artifacts/temporary/open-generation-qwen-direct12h-repeat1-20261126/status.json)。本队列仅因配置漂移、目录冲突或缺少前组30项终态原生证据停止；Trial错误和非零退出登记后仍继续下一组，不自动恢复、合并或验收。
+
+2026-11-26 15:32（上海）用户调整为仅派发 Codex → Hermes → OpenClaw 三组直接12h轮；旧四组队列退役，Claude Code × Qwen中断运行已按用户授权删除，旧2h结果保留。三组均为repeat1、skills_off、Agent 43200秒、Verifier 180秒、并发2；tmux会话 `hai-qwen-direct12h-20261126` 执行串行队列。Codex预检通过、30个唯一slot已冻结并启动两个Trial；Hermes及OpenClaw尚未派发。每组配置、运行锁和CLI哈希在派发前复核；前组30个原生Trial终态及Job结束证据齐全后接续，Trial错误登记待审，不自动恢复或验收。状态与批准见[本机队列](../../run-artifacts/temporary/open-generation-qwen-three-tmux-20261126/status.json)。此前四组队列描述保留为历史安排。
 
 ---
 
