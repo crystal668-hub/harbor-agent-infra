@@ -2,7 +2,7 @@
 **制定日期**：2026-10-14
 **文档类型**：实验方案与协议（持续维护）
 **配置核对日期**：2026-11-12（Asia/Shanghai）
-**状态**：性质计算三轮正式2h矩阵及已批准加时视图已验收；开放生成repeat1已验收9组，Claude Code × Qwen旧2h轮已结束待验收。Claude Code × Qwen直接12h中断运行已按用户授权删除；Codex × Qwen直接12h已启动，Hermes与OpenClaw按序等待；其他状态及成绩见[结果台账](formal-experiment-results.md)（2026-11-26局部核对）。
+**状态**：性质计算三轮正式2h矩阵及已批准加时视图已验收；开放生成repeat1已验收10组，Claude Code × Qwen旧2h轮已验收、保留19项超时协议零分。Claude Code × Qwen直接12h中断运行已按用户授权删除；Codex × Qwen直接12h已启动，Hermes与OpenClaw按序等待；其他状态及成绩见[结果台账](formal-experiment-results.md)（2026-11-26局部核对）。
 **初稿 Git 基线**：74e2b2e；后续条件变更在对应章节注明，不将初稿基线视为当前部署。
 
 维护规则：参数变化须在原章节记录日期、旧值/新值、证据及适用范围；历史运行仍使用其冻结条件。
@@ -86,7 +86,7 @@ property_calculation_advanced_019_azulene_internal_conversion_rate
 ```
 Basic 51题完整清单由锁定包生成到 `configs/experiments/property-calculation/`，不另维护手写列表。
 
-### 3.2 开放生成（repeat1已验收7组、另1组已结束待验收）
+### 3.2 开放生成（repeat1已验收10组）
 
 2026-10-30 从预留阶段改为正式计划，使用同一 RC 包：
 - `open_generation_rdkit`：10题（旧14题删除4题，9个保留ID改名）。
@@ -138,7 +138,7 @@ bash scripts/experiments/run_formal_experiments.sh --subset open-generation \
 
 依据为用户当日调整，适用于开放生成全部harness后续尚未启动的Qwen原始轮：Agent预算由7200改为43200秒，从头单次运行12h，不再先跑2h、再对超时项另开12h补跑。四份被Git忽略的本机`vgb-qwen.config.yaml`已同步修改，Verifier仍180秒，其余冻结条件不变。性质计算及已冻结的运行、恢复／加时清单不受此变更影响。
 
-Claude Code × Qwen repeat1已经在旧7200秒协议下结束，继续作为2h历史观察、待验收；不把它改标为直接12h，也不自动重跑。该harness的新协议从下一次尚未启动的repeat生效；其他三个harness从尚未启动的repeat1生效。统计必须披露预算与协议来源，不把旧2h超时并入“12h未完成”，也不把新12h结果冒充统一2h基线。
+Claude Code × Qwen repeat1已经在旧7200秒协议下结束，继续作为2h历史观察；2026-11-26已验收；不把它改标为直接12h，也不自动重跑。该harness的新协议从下一次尚未启动的repeat生效；其他三个harness从尚未启动的repeat1生效。统计必须披露预算与协议来源，不把旧2h超时并入“12h未完成”，也不把新12h结果冒充统一2h基线。
 
 新Qwen运行结束后，按原生Trial的`agent_execution.started_at`至`finished_at`的Agent阶段时长分类（不使用含setup／Verifier的Trial生命周期，也不使用token或日志推测）：
 
