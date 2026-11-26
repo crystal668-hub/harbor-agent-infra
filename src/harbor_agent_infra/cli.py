@@ -403,8 +403,8 @@ def main(argv: list[str] | None = None) -> int:
                     "Formal repeat requires skills_off, one attempt, no retries and concurrency 2"
                 )
             if args.formal_protocol == "open-generation-direct12h":
-                if (args.formal_provider != "qwen" or spec.task.agent_timeout_sec != 43200
-                        or spec.task.verifier_timeout_sec != 180):
+                if (args.formal_provider != "qwen" or config.task.agent_timeout_sec != 43200
+                        or config.task.verifier_timeout_sec != 180):
                     raise ValueError(
                         "open-generation-direct12h requires Qwen, a 43200-second Agent limit "
                         "and a 180-second Verifier limit"
