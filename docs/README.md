@@ -35,6 +35,7 @@
 - [开放生成Claude／GPT验收](acceptance/2026-11-23-acceptance-open-generation-repeat1-claude-code-claude-gpt.md)：两组各30/30计分、分轨指标与验收前后audit；Claude保留一项超时协议零分。
 - [开放生成Codex GPT／Claude验收](acceptance/2026-11-24-acceptance-open-generation-repeat1-codex-gpt-claude.md)：两组各30/30计分，GPT原始轮与Claude合并代表已验收；Claude保留人工能力零分及原生错误。
 - [开放生成Hermes Claude／Codex DeepSeek验收](acceptance/2026-11-25-acceptance-open-generation-repeat1-hermes-claude-codex-deepseek.md)：两组各30/30计分，Hermes保留超时协议零分，Codex恢复合并无待处理项。
+- [OpenClaw × DeepSeek开放生成合并修复](audit/2026-11-26-audit-open-generation-openclaw-deepseek-merge.md)：30/30计分；中断尝试对账、020授权更正和最终代表核验，未标记正式验收。
 - [最终验收slot元数据复核](audit/2026-11-19-audit-final-slot-metadata-restoration.md)：按Repeat3→2→1恢复22个不同Trial的token，更新13行台账，保留冻结源及无法恢复项的证据边界。
 - [Docker容器删除阻塞诊断](audit/2026-11-20-audit-docker-container-removal.md)：孤儿层空间回收、Basic 002数百万目录生成原因及containerd同步GC等待链。
 - [Repeat3 12h超时补跑准备](experiments/2026-11-19-plan-repeat3-timeout12h.md)：38项加时补跑已完成并验收；临时接续入口已退役，批准与运行证据保留。

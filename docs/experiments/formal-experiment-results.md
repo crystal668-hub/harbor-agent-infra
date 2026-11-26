@@ -507,6 +507,12 @@ RC迁移后的当前入口见本节。早期 `effective-scope-state.json` 是历
 
 ### 2.2 Repeat 1
 
+2026-11-26局部更新：OpenClaw × DeepSeek由“排队未启动”更新为“已合并待验收”，
+以30/30计分的最终合并代表为依据，整体49.37分，入选代表无执行错误、audit无待审。
+017／018／020选入获批第二次成功Trial；首次中断／失败证据及两次恢复额度保留，
+不按分数择优。本次仅更新该组合，其余组合状态仍为各自注明日期的历史核对。
+证据与边界见[合并修复核验](../audit/2026-11-26-audit-open-generation-openclaw-deepseek-merge.md)。
+
 #### 2.2.1 RDKit（10题）
 
 | Harness | Model | 进度 | 计分样本 / 10；均分 | 平均token（input+output/slot；覆盖/10） | 平均用时（分钟/slot；覆盖/10） |
@@ -523,7 +529,7 @@ RC迁移后的当前入口见本节。早期 `effective-scope-state.json` 是历
 | Hermes | Qwen | 未启动 | — | — | — |
 | Hermes | GPT | 排队未启动 | — | — | — |
 | Hermes | Claude | 已验收 | 10 / 10；95.80 | 53,822（10/10） | 1.47（10/10） |
-| OpenClaw | DeepSeek | 排队未启动 | — | — | — |
+| OpenClaw | DeepSeek | 已合并待验收 | 10 / 10；84.44 | 172,115（10/10） | 3.32（10/10） |
 | OpenClaw | Qwen | 未启动 | — | — | — |
 | OpenClaw | GPT | 排队未启动 | — | — | — |
 | OpenClaw | Claude | 排队未启动 | — | — | — |
@@ -544,7 +550,7 @@ RC迁移后的当前入口见本节。早期 `effective-scope-state.json` 是历
 | Hermes | Qwen | 未启动 | — | — | — |
 | Hermes | GPT | 排队未启动 | — | — | — |
 | Hermes | Claude | 已验收 | 20 / 20；82.97 | 1,418,757（20/20） | 42.98（20/20） |
-| OpenClaw | DeepSeek | 排队未启动 | — | — | — |
+| OpenClaw | DeepSeek | 已合并待验收 | 20 / 20；31.84 | 937,778（20/20） | 12.55（20/20） |
 | OpenClaw | Qwen | 未启动 | — | — | — |
 | OpenClaw | GPT | 排队未启动 | — | — | — |
 | OpenClaw | Claude | 排队未启动 | — | — | — |
