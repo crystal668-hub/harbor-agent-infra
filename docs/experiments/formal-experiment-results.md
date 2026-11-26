@@ -2,7 +2,7 @@
 
 **文档类型**：实验结果记录（持续维护）
 **最后核对日期**：2026-11-26（Asia/Shanghai）
-**状态**：性质计算三轮正式2h矩阵已验收48/48组；开放生成repeat1已验收10/16组，Claude Code × Qwen旧2h轮已验收（含19项协议超时零分）。Claude Code × Qwen直接12h中断运行已按用户授权删除；Codex × Qwen直接12h已启动，Hermes／OpenClaw按序等待。其他组合以本台账各段记录为准（2026-11-26局部核对）。
+**状态**：性质计算三轮正式2h矩阵已验收48/48组；开放生成repeat1已验收10/16组，Claude Code × Qwen旧2h轮已验收（含19项协议超时零分）。Claude Code × Qwen直接12h中断运行已按用户授权删除；Codex × Qwen直接12h因协议桥不可达已中断待审，Hermes／OpenClaw尚未派发。其他组合以本台账各段记录为准（2026-11-26局部核对）。
 **协议**：[正式实验方案](formal-experiment-plan.md)。本文件记录统计视图和来源；原始Trial、评分细节与私有答案只保存在本机忽略的产物目录，不纳入版本控制。
 
 ## 1. 性质计算
@@ -509,7 +509,7 @@ RC迁移后的当前入口见本节。早期 `effective-scope-state.json` 是历
 
 2026-11-26验收更新：Claude Code × Qwen旧2h原始轮由“已结束待验收”更新为“已验收”；11项官方评分与19项正常Agent超时协议零分合计30/30，原生错误保留。超时补跑尚未启动，详见[验收记录](../acceptance/2026-11-26-acceptance-open-generation-repeat1-claude-code-qwen.md)。
 
-2026-11-26 15:32（上海）启动Qwen直接12h串行队列：Codex运行，Hermes及OpenClaw等待；尚无最终统计或验收。详见[运行方案](formal-experiment-plan.md#2026-11-24-qwen直接12h协议)。
+2026-11-26 15:32（上海）启动Qwen直接12h串行队列；15:46按用户要求中断Codex并回收容器，Hermes及OpenClaw未派发；尚无最终统计或验收。详见[运行方案](formal-experiment-plan.md#2026-11-24-qwen直接12h协议)。
 
 2026-11-26局部更新：OpenClaw × DeepSeek由“已合并待验收”更新为“已验收”，
 以30/30计分的最终合并代表为依据，整体49.37分，入选代表无执行错误、audit无待审。

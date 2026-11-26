@@ -30,7 +30,7 @@ uv run --locked --python 3.12 hai run \
 
 Browse local artifacts with `uv run --locked --python 3.12 hai view`. The canonical commands, arguments, and recovery sequence are in the [CLI reference](docs/CLI-REFERENCE.md). Use the [formal experiment plan](docs/experiments/formal-experiment-plan.md) for the protocol and [configuration guide](docs/CONFIGURATION.md) for templates. Use [resume](docs/RESUME-GUIDE.md) only for unexpectedly interrupted runs; completed failures follow the audit, review, recover, and merge workflow.
 
-Current VGB: `1.0.0rc1`, isolated in `.vgb-runtime-1.0.0rc1`. Open generation repeat1 has ten accepted combinations, including the OpenClaw–DeepSeek recovery merge (30/30 scored); the Claude Code–Qwen 2h run is accepted with 19 protocol timeout zeros. A direct 12h Qwen sequence is running Codex, with Hermes and OpenClaw queued. See the [results ledger](docs/experiments/formal-experiment-results.md) and [formal experiment plan](docs/experiments/formal-experiment-plan.md).
+Current VGB: `1.0.0rc1`, isolated in `.vgb-runtime-1.0.0rc1`. Open generation repeat1 has ten accepted combinations, including the OpenClaw–DeepSeek recovery merge (30/30 scored); the Claude Code–Qwen 2h run is accepted with 19 protocol timeout zeros. The direct 12h Qwen sequence was interrupted after the local protocol bridge was found unavailable; Codex awaits review and Hermes and OpenClaw have not started. See the [results ledger](docs/experiments/formal-experiment-results.md) and [formal experiment plan](docs/experiments/formal-experiment-plan.md).
 
 ## Development
 
